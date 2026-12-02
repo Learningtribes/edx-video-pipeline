@@ -1,0 +1,3 @@
+# Mirror note: the encode image is built from the worker repository.
+# Canonical Dockerfile: edx-video-worker/docker/Dockerfile.py313
+# Keep this file only as a pointer for reviewers browsing the pipeline tree.

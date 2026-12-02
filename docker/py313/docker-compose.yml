@@ -1,0 +1,193 @@
+# C5 — first runnable local VEDA stack (Python 3.13 / Django 5.2).
+#
+# From this directory:
+#   export PIPELINE_REPO=../..
+#   export WORKER_REPO=../../../edx-video-worker
+#   docker compose up --build
+#
+# Web:  http://localhost:8000
+# LocalStack S3: http://localhost:9000  (test / test)  — host port maps to :4566
+# RabbitMQ management: http://localhost:15672  (veda / veda)
+#
+# Note: minio/minio was removed from Docker Hub (2026-09). Quay is blocked on
+# some networks; LocalStack provides the same AWS_ENDPOINT_URL_S3 path (C4).
+
+name: veda-py313
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: veda
+      MYSQL_USER: veda
+      MYSQL_PASSWORD: veda
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    volumes:
+      - veda_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: veda
+      RABBITMQ_DEFAULT_PASS: veda
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  localstack:
+    image: localstack/localstack:3.8
+    environment:
+      SERVICES: s3
+      DEBUG: "0"
+      AWS_DEFAULT_REGION: us-east-1
+    ports:
+      # Host 9000 → LocalStack S3 (keeps host tooling aligned with prior MinIO port)
+      - "9000:4566"
+    volumes:
+      - ./s3-init.sh:/etc/localstack/init/ready.d/01-buckets.sh:ro
+      - veda_s3_data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  veda-web:
+    build:
+      context: ${PIPELINE_REPO:-../..}
+      dockerfile: docker/py313/Dockerfile.pipeline
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: VEDA.settings.docker
+      VIDEO_PIPELINE_CFG: /edx/etc/veda/instance_config.yaml
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: veda
+      MYSQL_USER: veda
+      MYSQL_PASSWORD: veda
+      AWS_ENDPOINT_URL_S3: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      VEDA_RUN_MIGRATE: "1"
+    volumes:
+      - ./instance_config.yaml:/edx/etc/veda/instance_config.yaml:ro
+      - ./entrypoint-web.sh:/edx/app/veda-pipeline/docker/py313/entrypoint-web.sh:ro
+    entrypoint: ["/bin/bash", "/edx/app/veda-pipeline/docker/py313/entrypoint-web.sh"]
+    command: ["gunicorn", "VEDA.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  veda-encode:
+    platform: linux/amd64
+    build:
+      context: ${WORKER_REPO:-../../../edx-video-worker}
+      dockerfile: docker/Dockerfile.py313
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    environment:
+      VEDA_ENCODE_WORKER_CFG: /edx/etc/veda/instance_config.yaml
+      AWS_ENDPOINT_URL_S3: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./instance_config.yaml:/edx/etc/veda/instance_config.yaml:ro
+      # Bind Celery 5 startup fixes without rebuilding the amd64 image under qemu.
+      - ${WORKER_REPO:-../../../edx-video-worker}/worker.sh:/edx/app/veda-worker/worker.sh:ro
+      - ${WORKER_REPO:-../../../edx-video-worker}/video_worker/celeryapp.py:/edx/app/veda-worker/video_worker/celeryapp.py:ro
+      - veda_encode_work:/edx/var/veda/ENCODE_WORKDIR
+    working_dir: /edx/app/veda-worker
+    command:
+      - /bin/bash
+      - -lc
+      - |
+        ln -sfn /edx/etc/veda/instance_config.yaml /edx/app/veda-worker/instance_config.yaml
+        exec ./worker.sh
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Optional pipeline roles (compose profiles).
+  veda-ingest:
+    profiles: ["ingest"]
+    build:
+      context: ${PIPELINE_REPO:-../..}
+      dockerfile: docker/py313/Dockerfile.pipeline
+    depends_on:
+      mysql:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: VEDA.settings.docker
+      VIDEO_PIPELINE_CFG: /edx/etc/veda/instance_config.yaml
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: veda
+      MYSQL_USER: veda
+      MYSQL_PASSWORD: veda
+      AWS_ENDPOINT_URL_S3: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      VEDA_RUN_MIGRATE: "0"
+    volumes:
+      - ./instance_config.yaml:/edx/etc/veda/instance_config.yaml:ro
+    command: ["python", "bin/ingest"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  veda-deliver:
+    profiles: ["deliver"]
+    build:
+      context: ${PIPELINE_REPO:-../..}
+      dockerfile: docker/py313/Dockerfile.pipeline
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: VEDA.settings.docker
+      VIDEO_PIPELINE_CFG: /edx/etc/veda/instance_config.yaml
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: veda
+      MYSQL_USER: veda
+      MYSQL_PASSWORD: veda
+      AWS_ENDPOINT_URL_S3: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      VEDA_RUN_MIGRATE: "0"
+    volumes:
+      - ./instance_config.yaml:/edx/etc/veda/instance_config.yaml:ro
+    command: ["python", "bin/deliver"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  veda_mysql_data:
+  veda_s3_data:
+  veda_encode_work:

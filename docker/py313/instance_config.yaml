@@ -1,0 +1,93 @@
+# Local C5 instance_config — mounted at VIDEO_PIPELINE_CFG / VEDA_ENCODE_WORKER_CFG.
+# Secrets here are for local compose only; never reuse in production.
+
+DATABASES:
+  default:
+    ENGINE: django.db.backends.mysql
+    NAME: veda
+    USER: veda
+    PASSWORD: veda
+    HOST: mysql
+    PORT: 3306
+
+SECRET_KEY: "docker-insecure-secret-key"
+FERNET_KEYS:
+  - "docker-insecure-fernet-key"
+debug: true
+# Writable work dir for the non-root `veda` user (see control/control_env.py)
+VEDA_WORKING: "/edx/var/veda/working"
+
+# LocalStack S3 (AWS_ENDPOINT_URL_S3 is also set in compose for botocore)
+veda_access_key_id: "test"
+veda_secret_access_key: "test"
+veda_upload_bucket: "veda-upload"
+veda_s3_hotstore_bucket: "veda-hotstore"
+veda_deliverable_bucket: "veda-deliverable"
+edx_s3_ingest_bucket: "platform-videos"
+edx_s3_endpoint_bucket: "veda-deliverable"
+edx_s3_ingest_prefix: "ingest/"
+aws_video_images_bucket: "veda-images"
+aws_video_images_prefix: "video-images/"
+aws_video_transcripts_bucket: "veda-transcripts"
+aws_video_transcripts_prefix: "video-transcripts/"
+s3_base_url: "http://localhost:9000"
+veda_base_url: "http://localhost:8000"
+multi_upload_barrier: 2000000000
+
+# RabbitMQ
+rabbitmq_broker: "rabbitmq"
+rabbitmq_user: "veda"
+rabbitmq_pass: "veda"
+rabbitmq_vhost: ""
+celery_app_name: "veda"
+celery_worker_queue: "encode_worker"
+celery_deliver_queue: "deliver_worker"
+celery_threads: 1
+
+# VAL — point at a local LMS when available (host.docker.internal from containers)
+lms_base_url: "http://host.docker.internal:18000"
+val_token_url: "http://host.docker.internal:18000/oauth2/access_token"
+val_api_url: "http://host.docker.internal:18000/api/val/v0/videos"
+val_video_images_url: "http://host.docker.internal:18000/api/val/v0/videos/video-images"
+val_transcript_create_url: "http://host.docker.internal:18000/api/val/v0/videos/transcripts"
+val_video_transcript_status_url: "http://host.docker.internal:18000/api/val/v0/videos"
+val_client_id: "veda-client"
+val_secret_key: "veda-secret"
+val_username: "veda"
+val_password: "veda"
+val_profile_dict:
+  mobile_low:
+    - mobile_low
+  desktop_mp4:
+    - desktop_mp4
+  hls:
+    - hls
+
+JWT_AUTH:
+  JWT_SECRET_KEY: "lms-secret"
+  JWT_ISSUER: "http://host.docker.internal:18000/oauth2"
+  JWT_AUDIENCE: "lms-key"
+  JWT_VERIFY_AUDIENCE: false
+
+onsite_worker: false
+global_timeout: 30
+transcript_provider_request_token: "local-transcript-token"
+cielo24_api_base_url: "https://sandbox.cielo24.com/api"
+three_play_api_base_url: "https://api.3playmedia.com/"
+three_play_api_transcript_url: "https://static.3playmedia.com/"
+
+sg_server_path: ""
+sg_script_name: ""
+sg_script_key: ""
+
+encode_dict:
+  review_proc:
+    - review
+  mobile_override:
+    - override
+  s3_proc:
+    - mobile_low
+    - desktop_mp4
+    - hls
+  yt_proc:
+    - youtube
