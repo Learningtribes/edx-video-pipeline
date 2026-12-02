@@ -62,10 +62,12 @@ class HealTests(TestCase):
 
         self.encode = Encode.objects.create(
             product_spec='mobile_low',
+            profile_active=True,
             encode_destination=Destination.objects.create(destination_name='destination_name')
         )
         self.hls_encode = Encode.objects.create(
             product_spec='hls',
+            profile_active=True,
             encode_destination=Destination.objects.create(destination_name='destination_name')
         )
 

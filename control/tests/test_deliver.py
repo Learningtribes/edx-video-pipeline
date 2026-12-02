@@ -144,12 +144,14 @@ class VedaDeliverRunTest(TestCase):
 
         self.assertEqual(self.deliver_instance._DETERMINE_STATUS(), 'Complete')
 
+    @responses.activate
     def test_validate_url(self):
         """
         Test URL Validator
         """
         self.assertFalse(self.deliver_instance._VALIDATE_URL())
         self.deliver_instance.endpoint_url = 'https://edx.org'
+        responses.add(responses.HEAD, 'https://edx.org', status=200)
         self.assertTrue(self.deliver_instance._VALIDATE_URL())
 
     @patch('control.veda_val.VALAPICall._AUTH', PropertyMock(return_value=lambda: CONFIG_DATA))

@@ -369,7 +369,7 @@ class ThreePlayMediaCallbackHandlerView(APIView):
         Handle 3PlayMedia callback request.
         """
         required_attrs = ['file_id', 'lang_code', 'status', 'org', 'edx_video_id']
-        received_attributes = request.data.keys() + request.query_params.keys()
+        received_attributes = list(request.data.keys()) + list(request.query_params.keys())
         missing = [attr for attr in required_attrs if attr not in received_attributes]
         if missing:
             LOGGER.warning(

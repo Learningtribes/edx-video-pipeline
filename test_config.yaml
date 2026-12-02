@@ -62,3 +62,6 @@ sg_script_name: ''
 sg_script_key: ''
 rabbitmq_vhost: ''
 celery_app_name: veda-test
+rabbitmq_broker: ''
+rabbitmq_user: ''
+rabbitmq_pass: ''

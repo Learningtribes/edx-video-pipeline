@@ -93,19 +93,19 @@ class Cielo24TranscriptTests(TestCase):
         responses.add(
             responses.GET,
             self.cielo24_url(cielo24, cielo24.cielo24_new_job),
-            body={'JobId': job_id},
+            json={'JobId': job_id},
             status=200
         )
         responses.add(
             responses.GET,
             self.cielo24_url(cielo24, cielo24.cielo24_add_media),
-            body={'TaskId': '000-000-111'},
+            json={'TaskId': '000-000-111'},
             status=200
         )
         responses.add(
             responses.GET,
             self.cielo24_url(cielo24, cielo24.cielo24_perform_transcription),
-            body={'TaskId': '000-000-000'},
+            json={'TaskId': '000-000-000'},
             status=200
         )
 
@@ -197,7 +197,7 @@ class Cielo24TranscriptTests(TestCase):
         responses.add(
             responses.GET,
             self.cielo24_url(cielo24, cielo24.cielo24_new_job),
-            body={'JobId': job_id},
+            json={'JobId': job_id},
             status=200
         )
         responses.add(

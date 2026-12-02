@@ -225,8 +225,9 @@ class VALAPICall(object):
         Update Status
         """
         LOGGER.info('[INGEST] send_val_data : video ID : %s', self.video_proto.veda_id)
+        # Django 5 rejects multi-row querysets in exact FK lookups; use __in.
         url_query = URL.objects.filter(
-            videoID=Video.objects.filter(
+            videoID__in=Video.objects.filter(
                 edx_id=self.video_proto.veda_id
             )
         )

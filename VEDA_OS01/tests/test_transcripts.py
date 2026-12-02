@@ -3,6 +3,7 @@
 Transcript tests
 """
 import json
+import re
 import responses
 import urllib
 import urllib.parse as urlparse
@@ -196,8 +197,8 @@ class Cielo24TranscriptTests(APITestCase):
 
     @patch('VEDA_OS01.transcripts.VALAPICall._AUTH', PropertyMock(return_value=lambda: CONFIG_DATA))
     @patch('VEDA_OS01.transcripts.LOGGER')
-    @responses.activate
     @mock_aws
+    @responses.activate
     def test_cielo24_callback(self, mock_logger):
         """
         Verify that `cielo24_transcript_callback` method works as expected.
@@ -205,10 +206,9 @@ class Cielo24TranscriptTests(APITestCase):
         # register urls to be listen by responses
         responses.add(
             responses.GET,
-            transcripts.CIELO24_GET_CAPTION_URL,
+            re.compile(r".*/job/get_caption.*"),
             body=TRANSCRIPT_SRT_DATA,
-            adding_headers={'Content-Type': 'text/plain; charset=utf-8'},
-            content_type='text/plain',
+            content_type='text/plain; charset=utf-8',
             status=200
         )
         responses.add(responses.POST, CONFIG_DATA['val_token_url'], '{"access_token": "1234567890"}', status=200)
@@ -216,7 +216,7 @@ class Cielo24TranscriptTests(APITestCase):
         responses.add(responses.PATCH, CONFIG_DATA['val_video_transcript_status_url'], status=200)
 
         # create s3 bucket -- all this is happening in moto's virtual environment
-        conn = boto3.client('s3')
+        conn = boto3.client('s3', region_name='us-east-1')
         conn.create_bucket(Bucket=CONFIG_DATA['aws_video_transcripts_bucket'])
 
         transcripts.cielo24_transcript_callback(None, **REQUEST_PARAMS)
@@ -290,7 +290,7 @@ class Cielo24TranscriptTests(APITestCase):
                 )
 
             self.assertEqual(
-                conversion_exception.exception.message,
+                str(conversion_exception.exception),
                 conversion_exception_message
             )
 
@@ -316,7 +316,7 @@ class Cielo24TranscriptTests(APITestCase):
                     )
 
             self.assertEqual(
-                s3_exception.exception.message,
+                str(s3_exception.exception),
                 s3_message
             )
 
@@ -383,7 +383,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         """
         Creates an s3 bucket. That is happening in moto's virtual environment.
         """
-        connection = boto3.resource('s3').meta.client  # legacy test helper; prefer moto+boto3
+        connection = boto3.client('s3', region_name='us-east-1')
         connection.create_bucket(Bucket=CONFIG_DATA['aws_video_transcripts_bucket'])
         return connection
 
@@ -402,7 +402,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
                 org=self.org, lang_code=self.video_source_language
             )),
             content_type='application/x-www-form-urlencoded',
-            data=urllib.urlencode(dict(file_id=self.file_id, status=state))
+            data=urllib.parse.urlencode(dict(file_id=self.file_id, status=state))
         )
         return response
 
@@ -484,13 +484,13 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         response = self.client.post(
             '/{}'.format(build_url(self.url, **request_data['query_params'])),
             content_type='application/x-www-form-urlencoded',
-            data=urllib.urlencode(request_data['data']),
+            data=urllib.parse.urlencode(request_data['data']),
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         # Assert the logs
         required_attrs = ['file_id', 'lang_code', 'status', 'org', 'edx_video_id']
-        received_attrs = request_data['data'].keys() + request_data['query_params'].keys()
+        received_attrs = list(request_data['data'].keys()) + list(request_data['query_params'].keys())
         missing_attrs = [attr for attr in required_attrs if attr not in received_attrs]
         mock_logger.warning.assert_called_with(
             u'[3PlayMedia Callback] process_id=%s Received Attributes=%s Missing Attributes=%s',
@@ -521,7 +521,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         self.url = '/{}'.format(build_url(
             self.url, edx_video_id='12345', org='MAx', lang_code=self.video_source_language
         ))
-        self.client.post(self.url, content_type='application/x-www-form-urlencoded', data=urllib.urlencode({
+        self.client.post(self.url, content_type='application/x-www-form-urlencoded', data=urllib.parse.urlencode({
             'file_id': self.file_id,
             'status': state,
             'error_description': state  # this will be logged.
@@ -539,8 +539,8 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
             self.file_id
         )
 
-    @responses.activate
     @mock_aws
+    @responses.activate
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_single_lang_callback_flow(self, mock_logger):
         """
@@ -650,8 +650,8 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
             self.file_id,
         )
 
-    @responses.activate
     @mock_aws
+    @responses.activate
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_multi_lang_callback_flow(self, mock_logger):
         """
@@ -900,7 +900,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
             status=200
         )
         with patch('VEDA_OS01.transcripts.upload_sjson_to_s3') as mock_upload_sjson_to_s3:
-            mock_upload_sjson_to_s3.side_effect = ClientError(status=401, reason='invalid secrets')
+            mock_upload_sjson_to_s3.side_effect = ClientError({'Error': {'Code': '401', 'Message': 'invalid secrets'}}, 'PutObject')
             # Make request to the callback
             self.invoke_3play_callback()
             mock_logger.exception.assert_called_with(
@@ -1061,8 +1061,8 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
 
     )
     @unpack
-    @responses.activate
     @mock_aws
+    @responses.activate
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_order_translations_exception_cases(self, mock_responses, expected_logging, mock_logger):
         """
@@ -1104,8 +1104,8 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
             TranscriptStatus.FAILED,
         )
 
-    @responses.activate
     @mock_aws
+    @responses.activate
     def test_translations_retrieval(self):
         """
         Tests translations retrieval from 3PlayMedia
@@ -1386,8 +1386,8 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         ),
     )
     @unpack
-    @responses.activate
     @mock_aws
+    @responses.activate
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_translations_retrieval_exceptions(self, mock_responses, expected_logging, transcript_status, mock_logger):
         """
