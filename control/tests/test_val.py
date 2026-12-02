@@ -1,5 +1,4 @@
 
-import ast
 import os
 import sys
 from django.test import TestCase

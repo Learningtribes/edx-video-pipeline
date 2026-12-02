@@ -378,9 +378,9 @@ class VedaIngest(object):
         if 'LOCAL_STORAGE' in self.auth_dict.keys():
             if self.auth_dict['LOCAL_STORAGE']:
                 os.rename(self.full_filename+'.txt', os.path.join(self.node_work_directory,veda_filename+'.txt'))
-                os.system('chmod ugo+rwx ' + os.path.join(self.node_work_directory,veda_filename+'.txt'))
+                os.chmod(os.path.join(self.node_work_directory, veda_filename + '.txt'), 0o777)
         self.full_filename = os.path.join(self.node_work_directory, veda_filename)
-        os.system('chmod ugo+rwx ' + self.full_filename)
+        os.chmod(self.full_filename, 0o777)
         return
 
     def store(self):

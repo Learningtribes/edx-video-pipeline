@@ -3,10 +3,10 @@ Send data to VAL, either Video ID data or endpoint URLs
 
 """
 
-import logging
-import requests
-import ast
 import json
+import logging
+
+import requests
 
 from control.control_env import *  # noqa: F401,F403
 from control.veda_utils import Output, VideoProto
@@ -91,6 +91,7 @@ class VALAPICall(object):
             'client_secret': self.auth_dict['val_secret_key'],
             'username': self.auth_dict['val_username'],
             'password': self.auth_dict['val_password'],
+            'token_type': 'jwt',
         }
         r = requests.post(self.auth_dict['val_token_url'], data=payload, timeout=self.auth_dict['global_timeout'])
 
@@ -98,7 +99,7 @@ class VALAPICall(object):
             LOGGER.error('[API] : VAL Token generation')
             return
 
-        self.val_token = ast.literal_eval(r.text)['access_token']
+        self.val_token = r.json()['access_token']
         self.headers = {
             'Authorization': 'Bearer ' + self.val_token,
             'content-type': 'application/json'
@@ -217,7 +218,7 @@ class VALAPICall(object):
             self.send_404()
 
         elif r1.status_code == 200:
-            val_api_return = ast.literal_eval(r1.text.replace('null', 'None'))
+            val_api_return = r1.json()
             self.send_200(val_api_return)
 
         """

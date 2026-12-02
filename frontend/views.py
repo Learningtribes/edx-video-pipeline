@@ -1,16 +1,15 @@
 # VEDA F/E Views
 
-import json
-import datetime
-from datetime import timedelta
 import base64
-import hmac
+import datetime
 import hashlib
+import hmac
+import json
 import uuid
+from datetime import timedelta
 
-from django.http import HttpResponse
-from django.template import RequestContext, loader
-from django.http import HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseRedirect
+from django.template import loader
 
 from frontend.abvid_validate import create_record, send_to_pipeline, validate_incoming
 from frontend.course_validate import VEDACat
@@ -28,27 +27,24 @@ links = {
 
 
 def index(request):
-    if not request.user.is_authenticated():
+    if not request.user.is_authenticated:
         auth = 'NO'
         linkers = ''
     else:
         auth = 'YES'
         linkers = links
     template = loader.get_template('index.html')
-
-    context = RequestContext(request, ({
+    return HttpResponse(template.render({
         'links': linkers,
-        'auth': auth
-    }))
-
-    return HttpResponse(template.render(context))
+        'auth': auth,
+    }, request))
 
 
 def input_form(request):
     """
     Course Addition Tool Endpoints
     """
-    if not request.user.is_authenticated():
+    if not request.user.is_authenticated:
         return HttpResponseRedirect('/admin/login/?next=%s' % request.path)
 
     VC1 = VEDACat()
@@ -57,10 +53,9 @@ def input_form(request):
     inst_list = json.dumps(VC1.inst_list)
 
     template = loader.get_template('course_form.html')
-    context = RequestContext(request, ({
-        'institution_list': inst_list
-    }))
-    return HttpResponse(template.render(context))
+    return HttpResponse(template.render({
+        'institution_list': inst_list,
+    }, request))
 
 
 def institution_name(request):
@@ -78,137 +73,128 @@ def institution_name(request):
     )
 
 
-def institution_data(request):
-    inst_code = request.POST['inst_code']
-    if inst_code != 'NEWINST':
-        VC1 = VEDACat(inst_code=inst_code[0:3])
+def inst_id_validate(request):
+    if request.method == 'POST':
+        inst_code = request.POST['input_text']
+        VC1 = VEDACat(inst_code=inst_code)
+        return_text = VC1.institution_code_validate()
 
     else:
-        VC1 = VEDACat(inst_code=inst_code)
-
-    VC1.institution_data()
-    data = VC1.return_fields
+        return_text = False
 
     return HttpResponse(
-        json.dumps(data),
+        json.dumps(return_text),
         content_type="application/json"
     )
 
 
-def inst_id_validate(request):
+def institution_data(request):
     if request.method == 'POST':
-        try:
-            VC1 = VEDACat(inst_code=request.POST['input_text'])
-            data = VC1.validate_inst()
-        except:
-            data = ''
+        inst_code = request.POST['input_text']
+        VC1 = VEDACat(inst_code=inst_code)
+        return_text = VC1.institution_data()
+
     else:
-        data = ''
+        return_text = ''
 
     return HttpResponse(
-        json.dumps(data),
+        json.dumps(return_text),
         content_type="application/json"
     )
 
 
 def new_institution(request):
-    data = ''
+    if request.method == 'POST':
+        VC1 = VEDACat()
+        for k, v in request.POST.items():
+            setattr(VC1, k, v)
+        return_text = VC1.new_institution()
+
+    else:
+        return_text = False
+
     return HttpResponse(
-        json.dumps(data),
+        json.dumps(return_text),
         content_type="application/json"
     )
 
 
 def course_id_validate(request):
-
-    if request.method == 'POST' and 'edx_classid' in request.POST:
-        inst_code = request.POST['institution']
-        course_code = request.POST['edx_classid']
-
-        VC1 = VEDACat(inst_code=inst_code[0:3])
-        data = VC1.validate_code(course_code=course_code[0:5])
+    if request.method == 'POST':
+        VC1 = VEDACat()
+        for k, v in request.POST.items():
+            setattr(VC1, k, v)
+        return_text = VC1.course_id_validate()
 
     else:
-        data = False
+        return_text = False
 
     return HttpResponse(
-        json.dumps(data),
+        json.dumps(return_text),
         content_type="application/json"
     )
 
 
 def course_add(request):
     if request.method == 'POST':
-        return_data = request.POST['return_data']
-
         VC1 = VEDACat()
-        course_data = VC1.course_add(
-            return_data=return_data
-        )
+        for k, v in request.POST.items():
+            setattr(VC1, k, v)
+        return_text = VC1.course_add()
+
     else:
-        course_data = ''
+        return_text = False
 
     return HttpResponse(
-        json.dumps(course_data),
+        json.dumps(return_text),
         content_type="application/json"
     )
 
 
-###############
-# UPLOAD PAGE #
-###############
 def upload_alpha_1(request):
     """
-    TODO:
-        Get This to expire in 24h / 1 Time URL
-        Generate metadata From Fields
-        Auth?
+    Generate a browser S3 POST policy for staff uploads.
     """
     auth_dict = get_config()
 
     policy_expiration = datetime.datetime.utcnow() + timedelta(hours=24)
     policy_exp = str(policy_expiration).replace(' ', 'T').split('.')[0] + 'Z'
 
-    policy_document = ' \
-    {\"expiration\": \"' + policy_exp + '\", \
-    \"conditions\": [ \
-    {\"bucket\": \"' + auth_dict['veda_upload_bucket'] + '\"}, \
-    [\"starts-with\", \"$key\", \"\"], \
-    {\"acl\": \"private\"}, \
-    {\"success_action_redirect\": \"../upload_success/\"}, \
-    [\"starts-with\", \"$Content-Type\", \"\"], \
-    [\"content-length-range\", 0, 500000000000] \
-    ] \
-    } '
+    policy_document = (
+        '{"expiration": "' + policy_exp + '", '
+        '"conditions": [ '
+        '{"bucket": "' + auth_dict['veda_upload_bucket'] + '"}, '
+        '["starts-with", "$key", ""], '
+        '{"acl": "private"}, '
+        '{"success_action_redirect": "../upload_success/"}, '
+        '["starts-with", "$Content-Type", ""], '
+        '["content-length-range", 0, 500000000000] '
+        '] '
+        '}'
+    )
 
     abvid_serial = uuid.uuid1().hex[0:10]
-    policy = base64.b64encode(policy_document)
+    policy = base64.b64encode(policy_document.encode('utf-8')).decode('ascii')
 
     signature = base64.b64encode(hmac.new(
-        auth_dict['veda_secret_access_key'],
-        policy,
+        auth_dict['veda_secret_access_key'].encode('utf-8'),
+        policy.encode('utf-8'),
         hashlib.sha1
-    ).digest())
+    ).digest()).decode('ascii')
     template = loader.get_template('upload_video.html')
 
-    context = RequestContext(
-        request, ({
-            'policy': policy,
-            'signature': signature,
-            'abvid_serial': abvid_serial,
-            'access_key': auth_dict['veda_access_key_id'],
-            'upload_bucket': auth_dict['veda_upload_bucket'],
-        })
-    )
-    return HttpResponse(template.render(context))
+    return HttpResponse(template.render({
+        'policy': policy,
+        'signature': signature,
+        'abvid_serial': abvid_serial,
+        'access_key': auth_dict['veda_access_key_id'],
+        'upload_bucket': auth_dict['veda_upload_bucket'],
+    }, request))
 
 
 def upload_success(request):
     template = loader.get_template('upload_success.html')
-    context = RequestContext(
-        request, ({})
-    )
-    return HttpResponse(template.render(context))
+    return HttpResponse(template.render({}, request))
 
 
 def about_input(request):

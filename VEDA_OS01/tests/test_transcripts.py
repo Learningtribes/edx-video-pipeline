@@ -10,7 +10,7 @@ import urllib.parse as urlparse
 from botocore.exceptions import ClientError
 import boto3
 from ddt import data, ddt, unpack
-from django.core.urlresolvers import reverse
+from django.urls import reverse
 from mock import Mock, PropertyMock, patch
 from moto import mock_s3_deprecated
 from rest_framework import status
@@ -421,7 +421,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         ).update(status=TranscriptStatus.READY)
 
         # Create translation processes and set their statuses to 'IN PROGRESS'.
-        for target_language, translation_id in translation_lang_map.iteritems():
+        for target_language, translation_id in translation_lang_map.items():
             # Create translation processes for all the target languages.
             TranscriptProcessMetadata.objects.create(
                 video=self.video,
@@ -440,12 +440,12 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
             if request_attr == 'headers':
                 expected_headers = expected_request[request_attr]
                 actual_headers = getattr(received_request, request_attr)
-                for attr, expect_value in expected_headers.iteritems():
+                for attr, expect_value in expected_headers.items():
                     self.assertEqual(actual_headers[attr], expect_value)
             elif request_attr == 'body' and decode_func:
                 expected_body = expected_request[request_attr]
                 actual_body = decode_func(getattr(received_request, request_attr))
-                for attr, expect_value in expected_body.iteritems():
+                for attr, expect_value in expected_body.items():
                     self.assertEqual(actual_body[attr], expect_value)
             else:
                 self.assertEqual(getattr(received_request, request_attr), expected_request[request_attr])
@@ -1126,7 +1126,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
 
         # Setup mock responses
         translation_status_mock_response = []
-        for target_language, translation_id in translations_lang_map.iteritems():
+        for target_language, translation_id in translations_lang_map.items():
             translation_status_mock_response.append({
                 'id': translation_id,
                 'source_language_iso_639_1_code': 'en',
@@ -1175,7 +1175,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
             decode_func=json.loads,
         )
         position = 1
-        for lang_code, translation_id in translations_lang_map.iteritems():
+        for lang_code, translation_id in translations_lang_map.items():
             expected_requests = [
                 # request - 1
                 {

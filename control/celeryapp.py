@@ -2,11 +2,11 @@
 Start Celery Worker
 """
 
-from __future__ import absolute_import
-
 from celery import Celery
 import logging
 import os
+import shlex
+import subprocess
 import sys
 
 from VEDA.utils import get_config
@@ -66,12 +66,12 @@ def deliverable_route(veda_id, encode_profile):
 
 @app.task
 def node_test(command):
-    os.system(command)
+    subprocess.run(shlex.split(command), check=False)
 
 
 @app.task(name='legacy_heal')
 def maintainer_healer(command):
-    os.system(command)
+    subprocess.run(shlex.split(command), check=False)
 
 
 if __name__ == '__main__':

@@ -195,14 +195,14 @@ class VEDACat(object):
 
         '''Checkbox/false doesn't show up'''
         for x in self.veda_model['bools']:
-            if x not in [a for a, b in data.iteritems()]:
+            if x not in [a for a, b in data.items()]:
                 setattr(c1, x, False)
 
         """
         decode undecodable characters
         """
         decode_data = data
-        for a, b in decode_data.iteritems():
+        for a, b in decode_data.items():
             if isinstance(b, unicode):
                 try:
                     b.encode('ascii')
@@ -212,7 +212,7 @@ class VEDACat(object):
         """
         Translate fields into django models
         """
-        for a, b in data.iteritems():
+        for a, b in data.items():
             if b is not None:
 
                 if a != 'institution' and a != 'class_name' and len(str(b)) > 0:
@@ -290,7 +290,7 @@ class VEDACat(object):
         comparitor = {'None': 0}
         for a in attribute_list:
             in_it = False
-            for b, c in comparitor.iteritems():
+            for b, c in comparitor.items():
                 if a is None:
                     comparitor['None'] += 1
                 if a == b:
@@ -303,7 +303,7 @@ class VEDACat(object):
 
         data = {}
 
-        for d, e in comparitor.iteritems():
+        for d, e in comparitor.items():
             if e > len(attribute_list) * 0.5:
                 data['majority'] = True
                 data['field'] = d

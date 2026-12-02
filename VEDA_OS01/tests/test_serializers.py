@@ -173,6 +173,6 @@ class TestEncodeSerializer(TestCase):
         self.assertEqual(Encode.objects.count(), 1)
 
         actual_serialized_encode = EncodeSerializer(encode).data
-        for attr, actual_value in actual_serialized_encode.iteritems():
+        for attr, actual_value in actual_serialized_encode.items():
             expected_value = getattr(encode, attr)
             self.assertEqual(actual_value, expected_value)

@@ -71,7 +71,7 @@ class ThreePlayMediaClientTests(TestCase):
             if request_attr == 'headers':
                 expected_headers = expected_request[request_attr]
                 actual_headers = getattr(received_request, request_attr)
-                for attr, expect_value in expected_headers.iteritems():
+                for attr, expect_value in expected_headers.items():
                     self.assertEqual(actual_headers[attr], expect_value)
             elif request_attr == 'body' and decode_func:
                 self.assertDictEqual(decode_func(received_request.body), expected_request[request_attr])
