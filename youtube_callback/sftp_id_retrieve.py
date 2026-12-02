@@ -11,13 +11,14 @@ import re
 import shutil
 import sys
 import xml.etree.ElementTree as ET
-from datetime import timedelta
+from datetime import timedelta, timezone
 from os.path import expanduser
-from paramiko.ssh_exception import AuthenticationException, SSHException
 
 import django
-import pysftp
-from django.utils.timezone import utc
+import paramiko
+from paramiko.ssh_exception import AuthenticationException, SSHException
+
+utc = timezone.utc
 
 from control.veda_utils import Metadata, VideoProto
 from control.veda_val import VALAPICall
@@ -78,19 +79,21 @@ def xml_csv_downloader(course):
         'youtubekey'
     )
 
-    cnopts = pysftp.CnOpts()
-    cnopts.hostkeys = None
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    sftp = None
     try:
-        with pysftp.Connection(
-            'partnerupload.google.com',
+        pkey = paramiko.RSAKey.from_private_key_file(private_key)
+        client.connect(
+            hostname='partnerupload.google.com',
             username=course.yt_logon,
-            private_key=private_key,
+            pkey=pkey,
             port=19321,
-            cnopts=cnopts
-        ) as s1:
-            s1.timeout = 60.0
-            for d in s1.listdir_attr():
-                crawl_sftp(d=d, s1=s1)
+        )
+        sftp = client.open_sftp()
+        sftp.get_channel().settimeout(60.0)
+        for d in sftp.listdir_attr():
+            crawl_sftp(d=d, s1=sftp)
     except AuthenticationException:
         LOGGER.error("[YOUTUBE CALLBACK] : {inst}{clss} : Authentication Failed".format(
             inst=course.institution,
@@ -106,6 +109,10 @@ def xml_csv_downloader(course):
             inst=course.institution,
             clss=course.edx_classid
         ))
+    finally:
+        if sftp is not None:
+            sftp.close()
+        client.close()
 
 
 def crawl_sftp(d, s1):
@@ -124,7 +131,7 @@ def crawl_sftp(d, s1):
     if d.filename == 'FAILED':
         return
     try:
-        s1.cwd(d.filename)
+        s1.chdir(d.filename)
     except:
         return
     try:
@@ -160,7 +167,7 @@ def crawl_sftp(d, s1):
         return
     except OSError:
         return
-    s1.cwd('..')
+    s1.chdir('..')
 
 
 def domxml_parser(file):

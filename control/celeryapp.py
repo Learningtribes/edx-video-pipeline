@@ -22,13 +22,17 @@ logging.basicConfig(stream=sys.stdout, level=logging.INFO)
 auth_dict = get_config()
 
 CEL_BROKER = 'amqp://{rabbitmq_user}:{rabbitmq_pass}@{rabbitmq_broker}:5672//{rabbitmq_vhost}'.format(
-    rabbitmq_user=auth_dict['rabbitmq_user'],
-    rabbitmq_pass=auth_dict['rabbitmq_pass'],
-    rabbitmq_broker=auth_dict['rabbitmq_broker'],
-    rabbitmq_vhost=auth_dict['rabbitmq_vhost']
+    rabbitmq_user=auth_dict.setdefault('rabbitmq_user', ''),
+    rabbitmq_pass=auth_dict.setdefault('rabbitmq_pass', ''),
+    rabbitmq_broker=auth_dict.setdefault('rabbitmq_broker', 'localhost'),
+    rabbitmq_vhost=auth_dict.setdefault('rabbitmq_vhost', ''),
 )
 
-app = Celery(auth_dict['celery_app_name'], broker=CEL_BROKER, include=['celeryapp'])
+app = Celery(
+    auth_dict.setdefault('celery_app_name', 'veda'),
+    broker=CEL_BROKER,
+    include=['celeryapp'],
+)
 
 app.conf.update(
     BROKER_CONNECTION_TIMEOUT=60,

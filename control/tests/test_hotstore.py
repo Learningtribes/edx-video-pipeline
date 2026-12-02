@@ -7,8 +7,8 @@ import sys
 from django.test import TestCase
 
 import boto3
-from mock import PropertyMock, patch
-from moto import mock_s3_deprecated
+from unittest.mock import PropertyMock, patch
+from moto import mock_aws
 from VEDA import utils
 
 from control.veda_file_ingest import VideoProto
@@ -41,7 +41,7 @@ class TestHotstore(TestCase):
             )
 
         # do s3 mocking
-        mock = mock_s3_deprecated()
+        mock = mock_aws()
         mock.start()
         conn = boto3.client('s3')
         conn.create_bucket(CONFIG_DATA['veda_s3_hotstore_bucket'])

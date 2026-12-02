@@ -8,11 +8,14 @@ is only maintained, and not prioritized for refactoring
 
 import logging
 import os.path
-import pysftp
-import paramiko
 import time
 
-from control_env import *
+import paramiko
+
+try:
+    from control.control_env import *  # noqa: F401,F403
+except ImportError:
+    from control_env import *  # noqa: F401,F403
 
 LOGGER = logging.getLogger(__name__)
 # TODO: Remove this temporary logging to stdout
@@ -196,42 +199,51 @@ class DeliverYoutube(object):
                 'delivery.complete'
             ), 'w') as d1:
                 d1.write('')
-        cnopts = pysftp.CnOpts()
-        cnopts.hostkeys = None
+        client = paramiko.SSHClient()
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        sftp = None
         try:
-            with pysftp.Connection(
-                'partnerupload.google.com',
+            pkey = paramiko.RSAKey.from_private_key_file(self.youtubekey)
+            client.connect(
+                hostname='partnerupload.google.com',
                 username=self.course.yt_logon,
-                private_key=self.youtubekey,
+                pkey=pkey,
                 port=19321,
-                cnopts=cnopts
-            ) as s1:
-                LOGGER.info('[YOUTUBE] {id} : Ready for youtube SFTP upload'.format(id=str(self.video.edx_id)))
-                # Upload file, sidecar metadata,
-                # and (google required) empty delivery.complete file
-                s1.mkdir(remote_directory, mode=660)
-                s1.cwd(remote_directory)
-                s1.put(
-                    os.path.join(WORK_DIRECTORY, self.file),
-                    callback=printTotals
-                )
-                s1.put(
-                    os.path.join(WORK_DIRECTORY, self.video.edx_id + '_100.csv'),
-                    callback=printTotals
-                )
-                s1.put(
-                    os.path.join(
-                        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'youtube_callback',
-                        'static_files',
-                        'delivery.complete'
-                    ),
-                    callback=printTotals,
-                    confirm=False,
-                    preserve_mtime=False
-                )
+            )
+            sftp = client.open_sftp()
+            LOGGER.info('[YOUTUBE] {id} : Ready for youtube SFTP upload'.format(id=str(self.video.edx_id)))
+            # Upload file, sidecar metadata,
+            # and (google required) empty delivery.complete file
+            sftp.mkdir(remote_directory, mode=0o660)
+            sftp.chdir(remote_directory)
+            sftp.put(
+                os.path.join(WORK_DIRECTORY, self.file),
+                self.file,
+                callback=printTotals,
+            )
+            csv_name = self.video.edx_id + '_100.csv'
+            sftp.put(
+                os.path.join(WORK_DIRECTORY, csv_name),
+                csv_name,
+                callback=printTotals,
+            )
+            complete_local = os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                'youtube_callback',
+                'static_files',
+                'delivery.complete',
+            )
+            sftp.put(
+                complete_local,
+                'delivery.complete',
+                callback=printTotals,
+            )
         except paramiko.ssh_exception.AuthenticationException:
             LOGGER.info('[YOUTUBE] {file} : Paramiko Authentication Exception'.format(file=str(self.file)))
+        finally:
+            if sftp is not None:
+                sftp.close()
+            client.close()
 
         os.remove(os.path.join(
             WORK_DIRECTORY,

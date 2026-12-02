@@ -11,8 +11,8 @@ from botocore.exceptions import ClientError
 import boto3
 from ddt import data, ddt, unpack
 from django.urls import reverse
-from mock import Mock, PropertyMock, patch
-from moto import mock_s3_deprecated
+from unittest.mock import Mock, PropertyMock, patch
+from moto import mock_aws
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -197,7 +197,7 @@ class Cielo24TranscriptTests(APITestCase):
     @patch('VEDA_OS01.transcripts.VALAPICall._AUTH', PropertyMock(return_value=lambda: CONFIG_DATA))
     @patch('VEDA_OS01.transcripts.LOGGER')
     @responses.activate
-    @mock_s3_deprecated
+    @mock_aws
     def test_cielo24_callback(self, mock_logger):
         """
         Verify that `cielo24_transcript_callback` method works as expected.
@@ -540,7 +540,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         )
 
     @responses.activate
-    @mock_s3_deprecated
+    @mock_aws
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_single_lang_callback_flow(self, mock_logger):
         """
@@ -651,7 +651,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         )
 
     @responses.activate
-    @mock_s3_deprecated
+    @mock_aws
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_multi_lang_callback_flow(self, mock_logger):
         """
@@ -1062,7 +1062,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
     )
     @unpack
     @responses.activate
-    @mock_s3_deprecated
+    @mock_aws
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_order_translations_exception_cases(self, mock_responses, expected_logging, mock_logger):
         """
@@ -1105,7 +1105,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         )
 
     @responses.activate
-    @mock_s3_deprecated
+    @mock_aws
     def test_translations_retrieval(self):
         """
         Tests translations retrieval from 3PlayMedia
@@ -1387,7 +1387,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
     )
     @unpack
     @responses.activate
-    @mock_s3_deprecated
+    @mock_aws
     @patch('VEDA_OS01.transcripts.LOGGER')
     def test_translations_retrieval_exceptions(self, mock_responses, expected_logging, transcript_status, mock_logger):
         """

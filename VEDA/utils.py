@@ -42,7 +42,11 @@ def build_url(*urls, **query_params):
     """
     url = '/'.join(item.strip('/') for item in urls if item)
     if query_params:
-        url = '{}?{}'.format(url, urllib.parse.urlencode(query_params))
+        # Sort keys so query strings are stable across Python versions.
+        url = '{}?{}'.format(
+            url,
+            urllib.parse.urlencode(sorted(query_params.items())),
+        )
 
     return url
 

@@ -4,7 +4,7 @@ import sys
 from django.test import TestCase
 from ddt import data, ddt, unpack
 
-from mock import PropertyMock, patch
+from unittest.mock import PropertyMock, patch
 
 import requests
 import responses

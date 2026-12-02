@@ -8,7 +8,8 @@ import datetime
 from datetime import timedelta
 import django
 
-from django.utils.timezone import utc
+from datetime import timezone
+utc = timezone.utc
 
 from VEDA_OS01.models import Course, Video, Encode, URL
 

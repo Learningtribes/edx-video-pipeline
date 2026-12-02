@@ -11,8 +11,8 @@ import tempfile
 
 from botocore.exceptions import ClientError
 from django.test import TestCase
-from mock import ANY, Mock, patch
-from moto import mock_s3_deprecated
+from unittest.mock import ANY, Mock, patch
+from moto import mock_aws
 from opaque_keys.edx.keys import CourseKey
 
 from control.veda_file_discovery import FileDiscovery
@@ -51,7 +51,7 @@ def temporary_directory():
 
 
 @ddt.ddt
-@mock_s3_deprecated
+@mock_aws
 @patch('control.veda_file_discovery.get_config', Mock(return_value=CONFIG_DATA))
 class TestFileDiscovery(TestCase):
     """

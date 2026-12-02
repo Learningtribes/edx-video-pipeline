@@ -5,7 +5,7 @@ from django.test import TestCase
 
 import responses
 from ddt import ddt
-from mock import patch
+from unittest.mock import patch
 
 from control.veda_deliver_cielo import Cielo24Transcript
 from VEDA_OS01.models import (Cielo24Fidelity, Cielo24Turnaround, Course,

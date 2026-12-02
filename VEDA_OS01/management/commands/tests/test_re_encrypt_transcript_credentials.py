@@ -5,7 +5,7 @@ from cryptography.fernet import InvalidToken
 from django.conf import settings
 from django.core.management import call_command
 from django.test import TestCase, override_settings
-from mock import patch
+from unittest.mock import patch
 
 from VEDA_OS01.models import TranscriptCredentials, TranscriptProvider
 from VEDA_OS01.utils import invalidate_fernet_cached_properties

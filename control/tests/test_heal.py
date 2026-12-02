@@ -9,10 +9,14 @@ from django.test import TestCase
 from datetime import timedelta
 from ddt import data, ddt, unpack
 import responses
-from django.utils.timezone import utc
-from mock import PropertyMock, patch
+from datetime import timezone
+utc = timezone.utc
+from unittest.mock import PropertyMock, patch
 
-from control_env import HEAL_START
+try:
+    from control.control_env import HEAL_START
+except ImportError:
+    from control_env import HEAL_START
 from control.veda_heal import VedaHeal
 from VEDA_OS01.models import URL, Course, Destination, Encode, Video, TranscriptStatus
 from VEDA_OS01.utils import ValTranscriptStatus

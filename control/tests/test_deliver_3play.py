@@ -5,7 +5,7 @@ import json
 import responses
 
 from ddt import ddt, data, unpack
-from mock import Mock, patch
+from unittest.mock import Mock, patch
 
 from django.test import TestCase
 from control.veda_deliver_3play import (

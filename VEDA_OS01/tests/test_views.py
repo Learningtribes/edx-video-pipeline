@@ -6,7 +6,7 @@ from ddt import data, ddt, unpack
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.db.utils import DatabaseError
-from mock import patch
+from unittest.mock import patch
 from rest_framework import status
 from rest_framework.test import APITestCase
 

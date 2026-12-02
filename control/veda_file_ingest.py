@@ -8,14 +8,32 @@ import subprocess
 
 from django.db.utils import DatabaseError
 
-from control_env import *
+try:
+    from control.control_env import *  # noqa: F401,F403
+except ImportError:
+    from control_env import *  # noqa: F401,F403
 from VEDA.utils import get_config
-from veda_heal import VedaHeal
-from veda_hotstore import Hotstore
+try:
+    from control.veda_heal import VedaHeal
+except ImportError:
+    from veda_heal import VedaHeal
+try:
+    from control.veda_hotstore import Hotstore
+except ImportError:
+    from veda_hotstore import Hotstore
 from VEDA_OS01.models import TranscriptStatus
-from veda_utils import Report
-from veda_val import VALAPICall
-from veda_video_validation import Validation
+try:
+    from control.veda_utils import Report
+except ImportError:
+    from veda_utils import Report
+try:
+    from control.veda_val import VALAPICall
+except ImportError:
+    from veda_val import VALAPICall
+try:
+    from control.veda_video_validation import Validation
+except ImportError:
+    from veda_video_validation import Validation
 
 LOGGER = logging.getLogger(__name__)
 

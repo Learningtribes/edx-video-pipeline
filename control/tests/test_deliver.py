@@ -9,7 +9,7 @@ from django.test import TestCase
 import responses
 from control.veda_deliver import VedaDelivery
 from control.veda_file_ingest import VideoProto
-from mock import PropertyMock, patch
+from unittest.mock import PropertyMock, patch
 from VEDA.utils import get_config
 from VEDA_OS01.models import URL, Course, Destination, Encode, Video
 

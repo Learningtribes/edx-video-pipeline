@@ -9,7 +9,7 @@ from unittest import TestCase
 
 import yaml
 from ddt import data, ddt, unpack
-from mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from VEDA import utils
 
@@ -184,17 +184,17 @@ class UtilTests(TestCase):
         {
             'url': 'http://sandbox.edx.org/do?aaa=11&vvv=234',
             'params_to_scrub': ['aaa'],
-            'expected_url': 'http://sandbox.edx.org/do?vvv=234&aaa=XX'
+            'expected_url': 'http://sandbox.edx.org/do?aaa=XX&vvv=234'
         },
         {
             'url': 'http://sandbox.edx.org/do?aaa=1&vvv=234',
             'params_to_scrub': ['aaa', 'vvv'],
-            'expected_url': 'http://sandbox.edx.org/do?vvv=XXX&aaa=X'
+            'expected_url': 'http://sandbox.edx.org/do?aaa=X&vvv=XXX'
         },
         {
             'url': 'http://sandbox.edx.org/do?aaa=1&vvv=234',
             'params_to_scrub': ['zzzz'],
-            'expected_url': 'http://sandbox.edx.org/do?vvv=234&aaa=1'
+            'expected_url': 'http://sandbox.edx.org/do?aaa=1&vvv=234'
         },
     )
     @unpack
