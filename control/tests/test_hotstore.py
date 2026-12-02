@@ -44,7 +44,7 @@ class TestHotstore(TestCase):
         mock = mock_aws()
         mock.start()
         conn = boto3.client('s3')
-        conn.create_bucket(CONFIG_DATA['veda_s3_hotstore_bucket'])
+        conn.create_bucket(Bucket=CONFIG_DATA['veda_s3_hotstore_bucket'])
         self.addCleanup(mock.stop)
 
     def test_single_upload(self):

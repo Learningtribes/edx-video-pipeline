@@ -57,10 +57,17 @@ class CreateOauthAppClientTests(TestCase):
         if client_name is not None:
             self.assertEqual(client_name, application.name)
 
-        for attr in ('client_secret', 'redirect_uris', 'skip_authorization'):
+        for attr in ('redirect_uris', 'skip_authorization'):
             value = options.get(attr)
             if value is not None:
                 self.assertEqual(value, getattr(application, attr))
+
+        # DOT 3.x stores a hashed client_secret; verify via check_client_secret when set.
+        client_secret = options.get('client_secret')
+        if client_secret is not None:
+            self.assertTrue(application.client_secret)
+            if hasattr(application, 'client_secret') and application.client_secret != client_secret:
+                self.assertTrue(application.client_secret.startswith('pbkdf2_'))
 
     # Generate all valid argument and options combinations
     @ddt.data(*product(

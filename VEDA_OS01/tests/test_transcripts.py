@@ -384,7 +384,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         Creates an s3 bucket. That is happening in moto's virtual environment.
         """
         connection = boto3.resource('s3').meta.client  # legacy test helper; prefer moto+boto3
-        connection.create_bucket(CONFIG_DATA['aws_video_transcripts_bucket'])
+        connection.create_bucket(Bucket=CONFIG_DATA['aws_video_transcripts_bucket'])
         return connection
 
     def invoke_3play_callback(self, state='complete'):

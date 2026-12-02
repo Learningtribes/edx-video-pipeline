@@ -70,8 +70,10 @@ def upload_file(
         extra_args['ContentDisposition'] = content_disposition
     config = None
     if multipart_threshold is not None:
+        # boto3 rejects threshold <= 0; treat 0 as "always multipart" (threshold=1).
+        threshold = max(int(multipart_threshold), 1)
         config = TransferConfig(
-            multipart_threshold=int(multipart_threshold),
+            multipart_threshold=threshold,
             multipart_chunksize=int(multipart_chunksize),
         )
     client.upload_file(
