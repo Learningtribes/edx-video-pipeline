@@ -9,25 +9,23 @@ import logging
 import shutil
 from os.path import expanduser
 
-import boto
-import boto.s3
-from boto.s3.connection import S3Connection
+import os
+import sys
+
 import requests
+from django.urls import reverse
 
-from boto.exception import S3ResponseError, NoAuthHandlerFound
-from boto.s3.key import Key
-from django.core.urlresolvers import reverse
-
-from control_env import *
-from veda_deliver_cielo import Cielo24Transcript
-from veda_deliver_youtube import DeliverYoutube
+from control.control_env import *  # noqa: F401,F403
+from control.s3_utils import S3Error, delete_key, download_file, s3_client, upload_file
+from control.veda_deliver_cielo import Cielo24Transcript
+from control.veda_deliver_youtube import DeliverYoutube
+from control.veda_utils import Metadata, Output, VideoProto
+from control.veda_val import VALAPICall
+from control.veda_video_validation import Validation
+from VEDA.utils import build_url, delete_directory_contents, extract_course_org, get_config
 from VEDA_OS01 import utils
 from VEDA_OS01.models import (TranscriptCredentials, TranscriptProvider,
                               TranscriptStatus)
-from VEDA.utils import build_url, extract_course_org, get_config, delete_directory_contents
-from veda_utils import Metadata, Output, VideoProto
-from veda_val import VALAPICall
-from veda_video_validation import Validation
 
 try:
     from control.veda_deliver_3play import ThreePlayMediaClient
@@ -37,12 +35,6 @@ except ImportError:
 LOGGER = logging.getLogger(__name__)
 # TODO: Remove this temporary logging to stdout
 logging.basicConfig(stream=sys.stdout, level=logging.INFO)
-
-try:
-    boto.config.add_section('Boto')
-except:
-    pass
-boto.config.set('Boto', 'http_socket_timeout', '100')
 
 homedir = expanduser("~")
 
@@ -217,22 +209,16 @@ class VedaDelivery(object):
             ))
 
             try:
-                conn = S3Connection()
-                bucket = conn.get_bucket(self.auth_dict['veda_deliverable_bucket'])
-            except NoAuthHandlerFound:
-                LOGGER.error('[DELIVERY] {url} : BOTO/S3 Communication error'.format(url=self.hotstore_url))
+                client = s3_client()
+                download_file(
+                    client,
+                    self.auth_dict['veda_deliverable_bucket'],
+                    self.encoded_file,
+                    os.path.join(self.node_work_directory, self.encoded_file),
+                )
+            except S3Error:
+                LOGGER.error('[DELIVERY] {url} : BOTO/S3 Communication or object error'.format(url=self.hotstore_url))
                 return
-            except S3ResponseError:
-                LOGGER.error('[DELIVERY] {url} : Invalid Storage Bucket'.format(url=self.hotstore_url))
-                return
-            source_key = bucket.get_key(self.encoded_file)
-            if source_key is None:
-                LOGGER.error('[DELIVERY] {url} : S3 Intake Object not found'.format(url=self.hotstore_url))
-                return
-
-            source_key.get_contents_to_filename(
-                os.path.join(self.node_work_directory, self.encoded_file)
-            )
 
         """
         Utilize Metadata method in veda_utils -- can later
@@ -281,15 +267,9 @@ class VedaDelivery(object):
                 self.auth_dict['edx_s3_endpoint_bucket']:
             return
         try:
-            conn = boto.connect_s3()
-        except S3ResponseError:
+            delete_key(s3_client(), self.auth_dict['veda_deliverable_bucket'], self.encoded_file)
+        except S3Error:
             return
-        del_bucket = conn.get_bucket(
-            self.auth_dict['veda_deliverable_bucket']
-        )
-        k = Key(del_bucket)
-        k.key = self.encoded_file
-        k.delete()
 
     def _DETERMINE_STATUS(self):
         """
@@ -409,19 +389,8 @@ class VedaDelivery(object):
         if not self.video_query.inst_class.s3_proc:
             return False
 
-        if self.video_proto.filesize < self.auth_dict['multi_upload_barrier']:
-            """
-            Upload single part
-            """
-            if self._BOTO_SINGLEPART() is False:
-                return False
-
-        else:
-            """
-            Upload multipart
-            """
-            if self._BOTO_MULTIPART() is False:
-                return False
+        if self._S3_UPLOAD() is False:
+            return False
 
         self.endpoint_url = '/'.join((
             'https://{}.s3.amazonaws.com'.format(self.auth_dict['edx_s3_endpoint_bucket']),
@@ -429,106 +398,26 @@ class VedaDelivery(object):
         ))
         return True
 
-    def _BOTO_SINGLEPART(self):
+    def _S3_UPLOAD(self):
         """
-        Upload single part (under threshold in node_config)
-        node_config MULTI_UPLOAD_BARRIER
-        """
-        try:
-            conn = boto.connect_s3()
-        except S3ResponseError:
-            LOGGER.error('[DELIVERY] s3 Connection Error')
-            return False
-        delv_bucket = conn.get_bucket(
-            self.auth_dict['edx_s3_endpoint_bucket']
-        )
-        upload_key = Key(delv_bucket)
-        upload_key.key = os.path.basename(os.path.join(
-            self.node_work_directory,
-            self.encoded_file
-        ))
-        headers = {"Content-Disposition": "attachment"}
-        upload_key.set_contents_from_filename(
-            os.path.join(
-                self.node_work_directory,
-                self.encoded_file
-            ),
-            headers=headers,
-            replace=True
-        )
-        upload_key.set_acl('public-read')
-        return True
-
-    def _BOTO_MULTIPART(self):
-        """
-        Split file into chunks, upload chunks
-
-        NOTE: this should never happen, as your files should be much
-        smaller than this, but one never knows
-        """
-        path_to_multipart = self.node_work_directory
-        filename = os.path.basename(self.encoded_file)
-
-        if not os.path.exists(
-            os.path.join(path_to_multipart, filename.split('.')[0])
-        ):
-            os.mkdir(os.path.join(path_to_multipart, filename.split('.')[0]))
-
-        os.chdir(os.path.join(path_to_multipart, filename.split('.')[0]))
-        """
-        Split File into chunks
-        """
-        split_command = 'split -b5m -a5'  # 5 part names of 5mb
-        sys.stdout.write('%s : %s\n' % (filename, 'Generating Multipart'))
-        os.system(' '.join((split_command, self.deliverable)))
-        sys.stdout.flush()
-
-        """
-        Connect to s3
+        Upload deliverable to the endpoint bucket (auto multipart via boto3).
         """
         try:
-            c = boto.connect_s3()
-        except S3ResponseError:
-            LOGGER.error('[DELIVERY] s3 Connection Error')
-            return False
-        b = c.lookup(self.auth_dict['edx_s3_endpoint_bucket'])
-        if b is None:
-            LOGGER.error('[DELIVERY] s3 Connection Error')
-            return False
-
-        """
-        Upload and stitch parts
-        """
-        mp = b.initiate_multipart_upload(filename)
-        headers = {
-            "Content-Disposition": "attachment"
-        }
-        x = 1
-        for file in sorted(
-            os.listdir(
-                os.path.join(
-                    path_to_multipart,
-                    filename.split('.')[0]
-                )
+            client = s3_client()
+            upload_file(
+                client,
+                os.path.join(self.node_work_directory, self.encoded_file),
+                self.auth_dict['edx_s3_endpoint_bucket'],
+                os.path.basename(self.encoded_file),
+                acl='public-read',
+                content_disposition='attachment',
+                multipart_threshold=self.auth_dict['multi_upload_barrier'],
+                multipart_chunksize=5 * 1024 * 1024,
             )
-        ):
-            sys.stdout.write('%s : %s\r' % (file, 'uploading part'))
-            fp = open(file, 'rb')
-            mp.upload_part_from_file(fp, x, headers=headers)
-            fp.close()
-            sys.stdout.flush()
-            x += 1
-
-        sys.stdout.write('\n')
-        mp.complete_upload()
-        mp.set_acl('public-read')
-
-        """
-        Clean up multipart
-        """
-        shutil.rmtree(os.path.join(path_to_multipart, filename.split('.')[0]))
-        os.chdir(homedir)
-        return True
+            return True
+        except S3Error:
+            LOGGER.error('[DELIVERY] s3 Connection/upload Error')
+            return False
 
     def cielo24_transcription_flow(self, encoded_file):
         """

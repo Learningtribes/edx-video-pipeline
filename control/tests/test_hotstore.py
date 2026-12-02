@@ -6,7 +6,7 @@ import os
 import sys
 from django.test import TestCase
 
-from boto.s3.connection import S3Connection
+import boto3
 from mock import PropertyMock, patch
 from moto import mock_s3_deprecated
 from VEDA import utils
@@ -43,7 +43,7 @@ class TestHotstore(TestCase):
         # do s3 mocking
         mock = mock_s3_deprecated()
         mock.start()
-        conn = S3Connection()
+        conn = boto3.client('s3')
         conn.create_bucket(CONFIG_DATA['veda_s3_hotstore_bucket'])
         self.addCleanup(mock.stop)
 

@@ -1,3 +1,4 @@
+import boto3
 """
 Unit Tests for File Discovery Phase.
 """
@@ -8,9 +9,7 @@ import os
 import shutil
 import tempfile
 
-from boto.s3.connection import S3Connection
-from boto.s3.key import Key
-from boto.exception import S3ResponseError, S3DataError
+from botocore.exceptions import ClientError
 from django.test import TestCase
 from mock import ANY, Mock, patch
 from moto import mock_s3_deprecated
@@ -63,24 +62,27 @@ class TestFileDiscovery(TestCase):
         self.video_file_path = os.path.join(TEST_FILES_DIR, self.file_name)
 
         # Create s3 bucket -- all this is happening in moto virtual environment
-        connection = S3Connection()
-        connection.create_bucket(CONFIG_DATA['edx_s3_ingest_bucket'])
+        boto3.client('s3').create_bucket(Bucket=CONFIG_DATA['edx_s3_ingest_bucket'])
 
     def upload_video_with_metadata(self, **metadata):
         """
         Sets the metadata on an S3 video key.
         """
         # Upload the video file to ingest bucket
-        connection = S3Connection()
-        self.ingest_bucket = connection.get_bucket(CONFIG_DATA['edx_s3_ingest_bucket'])
-
+        self.s3 = boto3.client('s3')
+        self.ingest_bucket = CONFIG_DATA['edx_s3_ingest_bucket']
         key_name = os.path.join(CONFIG_DATA['edx_s3_ingest_prefix'], self.file_name)
-        self.video_key = Key(self.ingest_bucket, key_name)
-        for metadata_name, value in dict(S3_METADATA, **metadata).iteritems():
+        self.video_key_name = key_name
+        meta = {}
+        for metadata_name, value in dict(S3_METADATA, **metadata).items():
             if value is not None:
-                self.video_key.set_metadata(metadata_name, value)
-
-        self.video_key.set_contents_from_filename(self.video_file_path)
+                meta[metadata_name] = value
+        self.s3.upload_file(
+            self.video_file_path,
+            self.ingest_bucket,
+            key_name,
+            ExtraArgs={'Metadata': meta} if meta else None,
+        )
 
     def setup_course(self, **course_data):
         """
@@ -99,9 +101,15 @@ class TestFileDiscovery(TestCase):
             filename: Name of the file.
             expected_directory: A prefix in which the file with filename is expected.
         """
-        videos = list(self.ingest_bucket.list(expected_directory, '/'))
+        client = boto3.client('s3')
+        resp = client.list_objects_v2(
+            Bucket=self.ingest_bucket,
+            Prefix=expected_directory,
+            Delimiter='/',
+        )
+        videos = [obj['Key'] for obj in resp.get('Contents') or []]
         self.assertEqual(len(videos), 1)
-        self.assertEqual(os.path.basename(videos[0].name), filename)
+        self.assertEqual(os.path.basename(videos[0]), filename)
 
     @ddt.data(
         (
@@ -146,13 +154,19 @@ class TestFileDiscovery(TestCase):
         # instantiate file discovery instance with the ingest bucket.
         file_discovery_instance = FileDiscovery()
         file_discovery_instance.bucket = self.ingest_bucket
+        file_discovery_instance.s3 = boto3.client('s3')
 
         # rejecting a key will move it to 'prod-edx/rejected/ingest/' directory in the bucket.
-        file_discovery_instance.reject_file_and_update_val(self.video_key, ANY, ANY, ANY)
+        file_discovery_instance.reject_file_and_update_val(self.video_key_name, ANY, ANY, ANY)
 
         self.assertTrue(mock_val_api.called)
         # assert that video file is no more in '/ingest' directory.
-        ingested_videos = list(self.ingest_bucket.list(CONFIG_DATA['edx_s3_ingest_prefix'], '/'))
+        resp = boto3.client('s3').list_objects_v2(
+            Bucket=self.ingest_bucket,
+            Prefix=CONFIG_DATA['edx_s3_ingest_prefix'],
+            Delimiter='/',
+        )
+        ingested_videos = [obj['Key'] for obj in resp.get('Contents') or []]
         self.assertEqual(ingested_videos, [])
 
         # assert that video file is now among rejected videos.
@@ -215,7 +229,7 @@ class TestFileDiscovery(TestCase):
         # assert that video file has been ingested successfully.
         self.assert_video_location(self.file_name, CONFIG_DATA['edx_s3_processed_prefix'])
 
-    @patch('boto.s3.key.Key.get_contents_to_filename', Mock(side_effect=S3DataError('Unable to download.')))
+    @patch('control.veda_file_discovery.download_file', Mock(side_effect=ClientError({'Error': {'Code': '400', 'Message': 'Unable to download.'}}, 'Download')))
     def test_validate_metadata_and_feed_to_ingest_with_download_failure(self):
         """
         Tests 'validate_metadata_and_feed_to_ingest' with video download failure from s3 to working directory.

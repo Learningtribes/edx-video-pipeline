@@ -15,23 +15,23 @@ import os
 import shutil
 import json
 
-import boto
-import boto.s3
-from boto.exception import NoAuthHandlerFound, S3DataError, S3ResponseError
 from opaque_keys import InvalidKeyError
 from opaque_keys.edx.keys import CourseKey
 
-from control_env import *
+from control.control_env import *  # noqa: F401,F403
+from control.s3_utils import (
+    S3Error,
+    copy_key,
+    delete_key,
+    download_file,
+    head_metadata,
+    list_keys,
+    s3_client,
+)
+from control.veda_file_ingest import VedaIngest, VideoProto
+from control.veda_val import VALAPICall
 from VEDA.utils import extract_course_org, get_config
-from veda_file_ingest import VedaIngest, VideoProto
 from VEDA_OS01.models import TranscriptCredentials
-from veda_val import VALAPICall
-
-try:
-    boto.config.add_section('Boto')
-except:
-    pass
-boto.config.set('Boto', 'http_socket_timeout', '100')
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("requests").setLevel(logging.WARNING)
@@ -43,7 +43,8 @@ class FileDiscovery(object):
     def __init__(self, **kwargs):
         self.video_info = {}
         self.auth_dict = get_config()
-        self.bucket = None
+        self.bucket = None  # bucket name string (boto3)
+        self.s3 = None
         self.node_work_directory = kwargs.get('node_work_directory', WORK_DIRECTORY)
 
     def about_video_ingest(self):
@@ -54,27 +55,22 @@ class FileDiscovery(object):
             LOGGER.error('[DISCOVERY] No Workdir')
             return
         try:
-            conn = boto.connect_s3()
-        except NoAuthHandlerFound:
+            self.s3 = s3_client()
+            self.bucket = self.auth_dict['veda_s3_upload_bucket']
+        except S3Error:
             LOGGER.error('[DISCOVERY] BOTO Auth Handler')
             return
+
         try:
-            self.bucket = conn.get_bucket(self.auth_dict['veda_s3_upload_bucket'])
-        except S3ResponseError:
+            for key_name in list_keys(self.s3, self.bucket, 'upload/', '/'):
+                self.about_video_validate(key_name=key_name)
+        except S3Error:
             return None
 
-        for key in self.bucket.list('upload/', '/'):
-            meta = self.bucket.get_key(key.name)
-            if meta.name != 'upload/':
-                self.about_video_validate(
-                    meta=meta,
-                    key=key
-                )
-
-    def about_video_validate(self, meta, key):
-        abvid_serial = meta.name.split('/')[1]
+    def about_video_validate(self, key_name):
+        abvid_serial = key_name.split('/')[1]
         upload_query = VedaUpload.objects.filter(
-            video_serial=meta.name.split('/')[1]
+            video_serial=key_name.split('/')[1]
         )
         if len(upload_query) == 0:
             # Non serialized upload - reject
@@ -89,11 +85,11 @@ class FileDiscovery(object):
         if len(file_extension) > 4:
             file_extension = ''
 
-        meta.get_contents_to_filename(
-            os.path.join(
-                self.node_work_directory,
-                upload_query[0].upload_filename
-            )
+        download_file(
+            self.s3,
+            self.bucket,
+            key_name,
+            os.path.join(self.node_work_directory, upload_query[0].upload_filename),
         )
 
         course_query = Course.objects.get(institution='EDX', edx_classid='ABVID')
@@ -115,30 +111,31 @@ class FileDiscovery(object):
         """
         Move Key out of 'upload' folder
         """
-        new_key = '/'.join(('process', meta.name.split('/')[1]))
-        key.copy(self.bucket, new_key)
-        key.delete()
+        new_key = '/'.join(('process', key_name.split('/')[1]))
+        copy_key(self.s3, self.bucket, key_name, new_key)
+        delete_key(self.s3, self.bucket, key_name)
 
         reset_queries()
 
-    def move_video(self, key, destination_dir):
+
+    def move_video(self, key_name, destination_dir):
         """
         Moves an S3 video key to destination directory within the same bucket.
 
         Arguments:
-            key: An S3 file key.
+            key_name: S3 object key.
             destination_dir: target directory where the key will be moved eventually.
         """
-        new_key_name = os.path.join(destination_dir, os.path.basename(key.name))
-        key.copy(self.bucket, new_key_name)
-        key.delete()
+        new_key_name = os.path.join(destination_dir, os.path.basename(key_name))
+        copy_key(self.s3, self.bucket, key_name, new_key_name)
+        delete_key(self.s3, self.bucket, key_name)
 
-    def reject_file_and_update_val(self, key, s3_filename, client_title, course_id):
+    def reject_file_and_update_val(self, key_name, s3_filename, client_title, course_id):
         """
         Moves a video file to rejected videos, update edx-val to 'invalid_token'.
 
         Arguments:
-            key: An S3 key to be moved to /rejected
+            key_name: An S3 key to be moved to /rejected
             s3_filename: Name of the file
             client_title: client title from Key's S3 metadata
             course_id: course run identifier
@@ -151,9 +148,9 @@ class FileDiscovery(object):
             video_orig_duration=0.0
         )
         # Update val status to 'invalid_token'
-        VALAPICall(video_proto=video_proto, val_status=u'invalid_token').call()
+        VALAPICall(video_proto=video_proto, val_status='invalid_token').call()
         # Move the video file to 'edx-prod/rejected' directory.
-        self.move_video(key, destination_dir=self.auth_dict['edx_s3_rejected_prefix'])
+        self.move_video(key_name, destination_dir=self.auth_dict['edx_s3_rejected_prefix'])
 
     def get_or_create_course(self, course_id, course_hex=None):
         """
@@ -221,20 +218,25 @@ class FileDiscovery(object):
         return file_moved
 
 
-    def download_video_to_working_directory(self, key, file_name):
+    def download_video_to_working_directory(self, key_name, file_name):
         """
         Downloads the video to working directory from S3 and
         returns whether its successfully downloaded or not.
 
         Arguments:
-            key: An S3 key whose content is going to be downloaded
+            key_name: An S3 object key whose content is going to be downloaded
             file_name: Name of the file when its in working directory
         """
         file_ingested = False
         try:
-            key.get_contents_to_filename(os.path.join(self.node_work_directory, file_name))
+            download_file(
+                self.s3,
+                self.bucket,
+                key_name,
+                os.path.join(self.node_work_directory, file_name),
+            )
             file_ingested = True
-        except S3DataError:
+        except S3Error:
             LOGGER.error('[DISCOVERY] Error downloading the file into node working directory.')
         return file_ingested
 
@@ -281,16 +283,17 @@ class FileDiscovery(object):
                     LOGGER.error('[DISCOVERY] check LOCAL_STORAGE value')
             else:
                 try:
-                    connection = boto.connect_s3()
-                    self.bucket = connection.get_bucket(self.auth_dict['edx_s3_ingest_bucket'])
-                    for video_s3_key in self.bucket.list(self.auth_dict['edx_s3_ingest_prefix'], '/'):
-                        if video_s3_key.name != self.auth_dict['edx_s3_ingest_prefix']:
-                            self.validate_metadata_and_feed_to_ingest(video_s3_key=self.bucket.get_key(video_s3_key.name))
-                except S3ResponseError:
+                    self.s3 = s3_client()
+                    self.bucket = self.auth_dict['edx_s3_ingest_bucket']
+                    for key_name in list_keys(
+                        self.s3,
+                        self.bucket,
+                        self.auth_dict['edx_s3_ingest_prefix'],
+                        '/',
+                    ):
+                        self.validate_metadata_and_feed_to_ingest(key_name=key_name)
+                except S3Error:
                     LOGGER.error('[DISCOVERY] S3 Ingest Connection Failure')
-
-                except NoAuthHandlerFound:
-                    LOGGER.error('[DISCOVERY] BOTO Auth Handler')
         else:
             LOGGER.error('[DISCOVERY] No Working Node directory')
 
@@ -348,16 +351,16 @@ class FileDiscovery(object):
                 platform_course_url=course_id,
                 video_orig_duration=0.0
             )
-            VALAPICall(video_proto=video_proto, val_status=u'invalid_token').call()
+            VALAPICall(video_proto=video_proto, val_status='invalid_token').call()
             self.local_storage_move_files(self.auth_dict['LOCAL_WORK_DIR'] + '/ingest', self.auth_dict['LOCAL_WORK_DIR'] + '/' + self.auth_dict['edx_s3_rejected_prefix'], filename, method='move')
             
 
-    def validate_metadata_and_feed_to_ingest(self, video_s3_key):
+    def validate_metadata_and_feed_to_ingest(self, key_name):
         """
         Validates the video key and feed it to ingestion phase.
 
         Arguments:
-            video_s3_key: An S3 Key associated with a (to be ingested)video file.
+            key_name: An S3 object key associated with a (to be ingested) video file.
 
         Process/Steps:
             1 - Get or create an associated course for a video.
@@ -369,21 +372,22 @@ class FileDiscovery(object):
             Note:
                 Failure at any discovery point will cause video file to be marked as rejected.
         """
-        client_title = video_s3_key.get_metadata('client_video_id')
-        course_hex = video_s3_key.get_metadata('course_video_upload_token')
-        course_id = video_s3_key.get_metadata('course_key')
-        transcript_preferences = video_s3_key.get_metadata('transcript_preferences')
-        filename = os.path.basename(video_s3_key.name)
+        meta = head_metadata(self.s3, self.bucket, key_name)
+        client_title = meta.get('client_video_id')
+        course_hex = meta.get('course_video_upload_token')
+        course_id = meta.get('course_key')
+        transcript_preferences = meta.get('transcript_preferences')
+        filename = os.path.basename(key_name)
 
         # Try getting course based on the S3 metadata set on the video file.
         course = self.get_or_create_course(course_id, course_hex=course_hex)
         if course:
             # Download video file from S3 into node working directory.
             file_extension = os.path.splitext(client_title)[1][1:]
-            file_downloaded = self.download_video_to_working_directory(video_s3_key, filename)
+            file_downloaded = self.download_video_to_working_directory(key_name, filename)
             if not file_downloaded:
                 # S3 Bucket ingest failed, move the file rejected directory.
-                self.move_video(video_s3_key, destination_dir=self.auth_dict['edx_s3_rejected_prefix'])
+                self.move_video(key_name, destination_dir=self.auth_dict['edx_s3_rejected_prefix'])
                 return
 
             # Prepare to ingest.
@@ -415,7 +419,7 @@ class FileDiscovery(object):
 
             if ingest.complete:
                 # Move the video file into 'prod-edx/processed' directory, if ingestion is complete.
-                self.move_video(video_s3_key, destination_dir=self.auth_dict['edx_s3_processed_prefix'])
+                self.move_video(key_name, destination_dir=self.auth_dict['edx_s3_processed_prefix'])
         else:
             # Reject the video file and update val status to 'invalid_token'
-            self.reject_file_and_update_val(video_s3_key, filename, client_title, course_id)
+            self.reject_file_and_update_val(key_name, filename, client_title, course_id)

@@ -5,11 +5,10 @@ Transcript tests
 import json
 import responses
 import urllib
-import urlparse
+import urllib.parse as urlparse
 
-from boto.exception import S3ResponseError
-from boto.s3.connection import S3Connection
-from boto.s3.key import Key
+from botocore.exceptions import ClientError
+import boto3
 from ddt import data, ddt, unpack
 from django.core.urlresolvers import reverse
 from mock import Mock, PropertyMock, patch
@@ -217,8 +216,8 @@ class Cielo24TranscriptTests(APITestCase):
         responses.add(responses.PATCH, CONFIG_DATA['val_video_transcript_status_url'], status=200)
 
         # create s3 bucket -- all this is happening in moto's virtual environment
-        conn = S3Connection()
-        conn.create_bucket(CONFIG_DATA['aws_video_transcripts_bucket'])
+        conn = boto3.client('s3')
+        conn.create_bucket(Bucket=CONFIG_DATA['aws_video_transcripts_bucket'])
 
         transcripts.cielo24_transcript_callback(None, **REQUEST_PARAMS)
 
@@ -384,7 +383,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         """
         Creates an s3 bucket. That is happening in moto's virtual environment.
         """
-        connection = S3Connection()
+        connection = boto3.resource('s3').meta.client  # legacy test helper; prefer moto+boto3
         connection.create_bucket(CONFIG_DATA['aws_video_transcripts_bucket'])
         return connection
 
@@ -455,11 +454,14 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
         """
         Verify sjson data uploaded to s3
         """
-        key = Key(connection.get_bucket(CONFIG_DATA['aws_video_transcripts_bucket']))
-        key.key = '{transcript_name}.sjson'.format(
+        key = '{transcript_name}.sjson'.format(
             transcript_name=transcripts.construct_transcript_names(CONFIG_DATA)[1]
         )
-        sjson_transcript = json.loads(key.get_contents_as_string())
+        obj = connection.get_object(
+            Bucket=CONFIG_DATA['aws_video_transcripts_bucket'],
+            Key=key,
+        )
+        sjson_transcript = json.loads(obj['Body'].read().decode('utf-8'))
         self.assertEqual(sjson_transcript, TRANSCRIPT_SJSON_DATA)
 
     def test_unauthorized_access_to_3play_callback(self):
@@ -898,7 +900,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
             status=200
         )
         with patch('VEDA_OS01.transcripts.upload_sjson_to_s3') as mock_upload_sjson_to_s3:
-            mock_upload_sjson_to_s3.side_effect = S3ResponseError(status=401, reason='invalid secrets')
+            mock_upload_sjson_to_s3.side_effect = ClientError(status=401, reason='invalid secrets')
             # Make request to the callback
             self.invoke_3play_callback()
             mock_logger.exception.assert_called_with(

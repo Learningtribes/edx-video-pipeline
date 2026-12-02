@@ -2,14 +2,15 @@ import os
 import sys
 from email.mime.text import MIMEText
 from datetime import date
-import boto.ses
+import boto3
+from botocore.exceptions import NoCredentialsError
 from VEDA.utils import get_config
 
 '''
 ABVID REPORTING - email / etc.
 
 '''
-from frontend_env import *
+from frontend.frontend_env import *  # noqa: F401,F403
 
 '''
 v1 = Video.objects.filter(edx_id = upload_info['edx_id'])
@@ -82,13 +83,18 @@ def report_status(status, abvid_serial, youtube_id):
         email_body += 'edX Studio Course URL : ' + v1.edx_studio_url + '\n\n'
         email_body += 'Please do not reply to this email.\n\n <<EOM'
 
-        conn = boto.ses.connect_to_region('us-east-1')
+        try:
+            client = boto3.client('ses', region_name='us-east-1')
+        except NoCredentialsError:
+            return
 
-        conn.send_email(
-            auth_dict['veda_noreply_email'],
-            email_subject,
-            email_body,
-            [v1.status_email, auth_dict['admin_email']]
+        client.send_email(
+            Source=auth_dict['veda_noreply_email'],
+            Destination={'ToAddresses': [v1.status_email, auth_dict['admin_email']]},
+            Message={
+                'Subject': {'Data': email_subject},
+                'Body': {'Text': {'Data': email_body}},
+            },
         )
 
 
