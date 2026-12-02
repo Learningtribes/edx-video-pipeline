@@ -169,7 +169,7 @@ class UtilTests(TestCase):
 
         self.assertDictEqual(
             instance_config,
-            dict(config_dict, **static_config_dict)
+            dict(static_config_dict, **config_dict)
         )
 
     def test_get_config_with_path(self):
@@ -178,7 +178,7 @@ class UtilTests(TestCase):
         """
         with patch('VEDA.utils.STATIC_CONFIG_FILE_PATH', self.static_file_path):
             instance_config = utils.get_config()
-        self.assertDictEqual(instance_config, dict(TEST_CONFIG, **TEST_STATIC_CONFIG))
+        self.assertDictEqual(instance_config, dict(TEST_STATIC_CONFIG, **TEST_CONFIG))
 
     @data(
         {

@@ -74,11 +74,11 @@ def get_config(yaml_config_file=DEFAULT_CONFIG_FILE_NAME):
     with open(yaml_config_file, 'r') as config:
         config_dict = yaml.safe_load(config)
 
-    # read static config file
+    # read static config file (defaults); instance/test config wins on conflict
     with open(STATIC_CONFIG_FILE_PATH, 'r') as config:
         static_config_dict = yaml.safe_load(config)
 
-    return dict(config_dict, **static_config_dict)
+    return dict(static_config_dict, **config_dict)
 
 
 def scrub_query_params(url, params_to_scrub):
