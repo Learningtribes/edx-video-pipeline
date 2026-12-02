@@ -8,7 +8,7 @@ import requests
 import ast
 import json
 
-from control_env import *
+from control.control_env import *  # noqa: F401,F403
 from control.veda_utils import Output, VideoProto
 
 from VEDA_OS01.utils import ValTranscriptStatus

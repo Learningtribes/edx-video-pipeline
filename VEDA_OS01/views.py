@@ -8,14 +8,15 @@ from django.db import connection
 from django.db.utils import DatabaseError
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from rest_framework import filters, renderers, status, viewsets
-from rest_framework.decorators import (api_view, detail_route,
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import renderers, status, viewsets
+from rest_framework.decorators import (api_view, action,
                                        permission_classes)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api import token_finisher
+from VEDA_OS01.api import token_finisher
 from VEDA import utils
 from VEDA_OS01.enums import TranscriptionProviderErrorType
 from VEDA_OS01.models import (URL, Course, Encode, TranscriptCredentials,
@@ -38,8 +39,8 @@ class CourseViewSet(viewsets.ModelViewSet):
 
     queryset = Course.objects.all()
     serializer_class = CourseSerializer
-    filter_backends = (filters.DjangoFilterBackend,)
-    filter_fields = (
+    filter_backends = (DjangoFilterBackend,)
+    filterset_fields = (
         'institution',
         'edx_classid',
         'proc_loc',
@@ -47,7 +48,7 @@ class CourseViewSet(viewsets.ModelViewSet):
         'sg_projID'
     )
 
-    @detail_route(renderer_classes=[renderers.StaticHTMLRenderer])
+    @action(detail=True, renderer_classes=[renderers.StaticHTMLRenderer])
     def highlight(self, request, *args, **kwargs):
         course = self.get_object()
         return Response(course.highlighted)
@@ -61,10 +62,10 @@ class VideoViewSet(viewsets.ModelViewSet):
 
     queryset = Video.objects.all()
     serializer_class = VideoSerializer
-    filter_backends = (filters.DjangoFilterBackend,)
-    filter_fields = ('inst_class', 'edx_id')
+    filter_backends = (DjangoFilterBackend,)
+    filterset_fields = ('inst_class', 'edx_id')
 
-    @detail_route(renderer_classes=[renderers.StaticHTMLRenderer])
+    @action(detail=True, renderer_classes=[renderers.StaticHTMLRenderer])
     def highlight(self, request, *args, **kwargs):
         video = self.get_object()
         return Response(video.highlighted)
@@ -78,10 +79,10 @@ class EncodeViewSet(viewsets.ModelViewSet):
 
     queryset = Encode.objects.all()
     serializer_class = EncodeSerializer
-    filter_backends = (filters.DjangoFilterBackend,)
-    filter_fields = ('encode_filetype', 'encode_suffix', 'product_spec')
+    filter_backends = (DjangoFilterBackend,)
+    filterset_fields = ('encode_filetype', 'encode_suffix', 'product_spec')
 
-    @detail_route(renderer_classes=[renderers.StaticHTMLRenderer])
+    @action(detail=True, renderer_classes=[renderers.StaticHTMLRenderer])
     def highlight(self, request, *args, **kwargs):
         encode = self.get_object()
         return Response(encode.highlighted)
@@ -95,14 +96,14 @@ class URLViewSet(viewsets.ModelViewSet):
 
     queryset = URL.objects.all()
     serializer_class = URLSerializer
-    filter_backends = (filters.DjangoFilterBackend,)
-    filter_fields = (
+    filter_backends = (DjangoFilterBackend,)
+    filterset_fields = (
         'videoID__edx_id',
         'encode_profile__encode_suffix',
         'encode_profile__encode_filetype'
     )
 
-    @detail_route(renderer_classes=[renderers.StaticHTMLRenderer])
+    @action(detail=True, renderer_classes=[renderers.StaticHTMLRenderer])
     def highlight(self, request, *args, **kwargs):
         url = self.get_object()
         return Response(url.highlighted)

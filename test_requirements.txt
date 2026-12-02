@@ -1,17 +1,10 @@
-## NOTE:  Test requirements.
-codecov==2.0.9
-coverage==4.2
-ddt==1.1.1
-edx-lint==0.5.4
-factory_boy==2.10.0
-isort==4.2.15
-moto==1.0.1
-Paver==1.2.4
-pep8==1.7.0
-pytest==3.0.6
-pytest-django==3.1.2
-pytest-django-ordering==1.0.1
-pylint==1.7.1
-pylint-celery==0.3
-pylint-django==0.7.2
-responses==0.6.1
+## NOTE: Test requirements for Python 3.13.
+codecov==2.1.13
+coverage==7.10.6
+ddt==1.7.2
+factory_boy==3.3.3
+moto==5.2.5
+pytest==8.4.2
+pytest-django==4.11.1
+responses==0.26.3
+# Dropped: mock (use unittest.mock), nose, edx-lint/pylint/pep8/isort/Paver for now.

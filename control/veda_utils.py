@@ -2,13 +2,18 @@
 Quick and dirty output handling
 
 """
-import boto.ses
 import datetime
+import logging
 import subprocess
 
-from control.control_env import *
+import boto3
+from botocore.exceptions import NoCredentialsError
+
+from control.control_env import *  # noqa: F401,F403
 from control.veda_encode import VedaEncode
 from VEDA.utils import get_config
+
+LOGGER = logging.getLogger(__name__)
 
 
 class EmailAlert(object):
@@ -28,15 +33,17 @@ class EmailAlert(object):
         email_body = 'There has been a fault:'
         email_body += self.message
         try:
-            conn = boto.ses.connect_to_region('us-east-1')
-        except boto.exception.NoAuthHandlerFound:
+            client = boto3.client('ses', region_name='us-east-1')
+        except NoCredentialsError:
             return
 
-        conn.send_email(
-            self.auth_dict['veda_noreply_email'],
-            email_subject,
-            email_body,
-            [self.auth_dict['admin_email']]
+        client.send_email(
+            Source=self.auth_dict['veda_noreply_email'],
+            Destination={'ToAddresses': [self.auth_dict['admin_email']]},
+            Message={
+                'Subject': {'Data': email_subject},
+                'Body': {'Text': {'Data': email_body}},
+            },
         )
 
 
@@ -168,15 +175,19 @@ class Report(object):
             'Please do not reply to this email.\n\n <<EOM'
         )
         try:
-            conn = boto.ses.connect_to_region('us-east-1')
-        except boto.exception.NoAuthHandlerFound:
+            client = boto3.client('ses', region_name='us-east-1')
+        except NoCredentialsError:
             return
 
-        conn.send_email(
-            self.auth_dict['veda_noreply_email'],
-            email_subject,
-            email_body,
-            [v1[0].status_email, self.auth_dict['admin_email']]
+        client.send_email(
+            Source=self.auth_dict['veda_noreply_email'],
+            Destination={
+                'ToAddresses': [v1[0].status_email, self.auth_dict['admin_email']],
+            },
+            Message={
+                'Subject': {'Data': email_subject},
+                'Body': {'Text': {'Data': email_body}},
+            },
         )
 
 

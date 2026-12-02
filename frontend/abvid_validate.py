@@ -6,7 +6,7 @@ About Video Input and Validation
 import datetime
 import logging
 
-from frontend_env import *
+from frontend.frontend_env import *  # noqa: F401,F403
 
 LOGGER = logging.getLogger(__name__)
 # TODO: Remove this temporary logging to stdout

@@ -4,11 +4,15 @@ VEDA Environment variables
 
 """
 
+import datetime
 import os
 import sys
+
 import django
-from django.utils.timezone import utc
 from django.db import reset_queries
+
+# Django 4+ removed django.utils.timezone.utc
+utc = datetime.timezone.utc
 
 project_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if project_path not in sys.path:
@@ -16,7 +20,8 @@ if project_path not in sys.path:
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'VEDA.settings.local')
 
-django.setup()
+if not django.apps.apps.ready:
+    django.setup()
 
 from VEDA_OS01.models import Institution
 from VEDA_OS01.models import Course

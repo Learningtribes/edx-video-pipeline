@@ -12,9 +12,9 @@ from django.http import HttpResponse
 from django.template import RequestContext, loader
 from django.http import HttpResponseRedirect
 
-from frontend_env import *
-from course_validate import VEDACat
-from abvid_validate import validate_incoming, create_record, send_to_pipeline
+from frontend.abvid_validate import create_record, send_to_pipeline, validate_incoming
+from frontend.course_validate import VEDACat
+from frontend.frontend_env import *  # noqa: F401,F403
 from VEDA.utils import get_config
 
 """

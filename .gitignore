@@ -6,6 +6,9 @@
 static/
 
 sandbox.db
+pipeline.db
+.venv-py313/
+.venv/
 
 .coverage
 

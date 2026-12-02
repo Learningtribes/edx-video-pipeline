@@ -5,10 +5,9 @@ import json
 import logging
 import uuid
 
-import boto
+import boto3
 import django.dispatch
 import requests
-from boto.s3.key import Key
 from django.db.models import Q
 from pysrt import SubRipFile
 from requests.packages.urllib3.exceptions import InsecurePlatformWarning
@@ -34,9 +33,7 @@ ERROR = 'error'
 
 # Transcript format
 TRANSCRIPT_SJSON = 'sjson'
-CIELO24_TRANSCRIPT_COMPLETED = django.dispatch.Signal(providing_args=[
-    'job_id', 'iwp_name', 'lang_code', 'org', 'video_id'
-])
+CIELO24_TRANSCRIPT_COMPLETED = django.dispatch.Signal()
 CONFIG = get_config()
 
 # Cielo24 API version
@@ -49,9 +46,7 @@ CIELO24_GET_CAPTION_URL = build_url(
 )
 
 # 3PlayMedia callback signal
-THREE_PLAY_TRANSCRIPTION_DONE = django.dispatch.Signal(
-    providing_args=['org', 'lang_code', 'edx_video_id', 'file_id', 'status', 'error_description']
-)
+THREE_PLAY_TRANSCRIPTION_DONE = django.dispatch.Signal()
 # 3PlayMedia API URLs.
 THREE_PLAY_TRANSCRIPT_URL = build_url(
     CONFIG['three_play_api_transcript_url'],
@@ -348,16 +343,15 @@ def upload_sjson_to_s3(config, sjson_data):
     Returns:
         transcript name for 'edxval'
     """
-    s3_conn = boto.connect_s3()
-    bucket = s3_conn.get_bucket(config['aws_video_transcripts_bucket'])
-    k = Key(bucket)
-    k.content_type = 'application/json'
-
     transcript_name_without_instance_prefix, transcript_name_with_instance_prefix = construct_transcript_names(config)
-
-    k.key = '{}.sjson'.format(transcript_name_with_instance_prefix)
-    k.set_contents_from_string(json.dumps(sjson_data))
-    k.set_acl('public-read')
+    key = '{}.sjson'.format(transcript_name_with_instance_prefix)
+    boto3.client('s3').put_object(
+        Bucket=config['aws_video_transcripts_bucket'],
+        Key=key,
+        Body=json.dumps(sjson_data).encode('utf-8'),
+        ContentType='application/json',
+        ACL='public-read',
+    )
 
     # transcript path is stored in edxval without `instance_prefix`
     return '{}.sjson'.format(transcript_name_without_instance_prefix)

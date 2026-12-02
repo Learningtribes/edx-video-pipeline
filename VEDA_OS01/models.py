@@ -169,11 +169,11 @@ class ListField(models.TextField):
         Converts a list to its json representation to store in database as text.
         """
         if value and not isinstance(value, list):
-            raise ValueError(u'The given value {} is not a list.'.format(value))
+            raise ValueError('The given value {} is not a list.'.format(value))
 
         return json.dumps(self.validate_list(value) or [])
 
-    def from_db_value(self, value, expression, connection, context):
+    def from_db_value(self, value, expression, connection):
         """
         Converts a json list representation in a database to a python object.
         """
@@ -197,7 +197,7 @@ class ListField(models.TextField):
 
                 self.validate_list(py_list)
             except (ValueError, TypeError):
-                raise ValueError(u'Must be a valid list of strings.')
+                raise ValueError('Must be a valid list of strings.')
 
         return py_list
 
@@ -214,8 +214,8 @@ class ListField(models.TextField):
         Raises:
             ValidationError
         """
-        if all(isinstance(item, basestring) for item in value) is False:
-            raise ValueError(u'list must only contain strings.')
+        if all(isinstance(item, str) for item in value) is False:
+            raise ValueError('list must only contain strings.')
 
         return value
 
@@ -224,8 +224,8 @@ class Institution(models.Model):
     institution_code = models.CharField(max_length=4)
     institution_name = models.CharField(max_length=50)
 
-    def __unicode__(self):
-        return u'{institution_name} {institution_code}'.format(
+    def __str__(self):
+        return '{institution_name} {institution_code}'.format(
             institution_name=self.institution_name,
             institution_code=self.institution_code,
         )
@@ -414,8 +414,8 @@ class Course(TimeStampedModel):
 
         return course_runs
 
-    def __unicode__(self):
-        return u'{institution} {edx_class_id} {course_name}'.format(
+    def __str__(self):
+        return '{institution} {edx_class_id} {course_name}'.format(
             institution=self.institution,
             edx_class_id=self.edx_classid,
             course_name=self.course_name,
@@ -427,7 +427,7 @@ class Video(models.Model):
     Model for Video.
     """
     # TODO: Change field name
-    inst_class = models.ForeignKey(Course)
+    inst_class = models.ForeignKey(Course, on_delete=models.CASCADE)
     video_active = models.BooleanField('Video Active?', default=True)
     client_title = models.CharField(
         'Video (Client) Title',
@@ -527,7 +527,7 @@ class Video(models.Model):
     class Meta:
         get_latest_by = 'video_trans_start'
 
-    def __unicode__(self):
+    def __str__(self):
         return u'{edx_id}'.format(edx_id=self.edx_id)
 
 
@@ -539,7 +539,7 @@ class Destination(models.Model):
     destination_active = models.BooleanField('Destination Active', default=False)
     destination_nick = models.CharField('Nickname (3 Char.)', max_length=3, null=True, blank=True)
 
-    def __unicode__(self):
+    def __str__(self):
         return u'{}'.format(self.destination_name)
 
 
@@ -547,7 +547,7 @@ class Encode(models.Model):
     """
     Model for Encode.
     """
-    encode_destination = models.ForeignKey(Destination)
+    encode_destination = models.ForeignKey(Destination, on_delete=models.CASCADE)
     encode_name = models.CharField('Encode Name', max_length=100, null=True, blank=True)
     profile_active = models.BooleanField('Encode Profile Active', default=False)
     encode_suffix = models.CharField(
@@ -589,7 +589,7 @@ class Encode(models.Model):
         max_length=300,
         null=True, blank=True)
 
-    def __unicode__(self):
+    def __str__(self):
         return u'{encode_profile}'.format(encode_profile=self.encode_name)
 
 
@@ -597,8 +597,8 @@ class URL(models.Model):
     """
     Model for URL.
     """
-    encode_profile = models.ForeignKey(Encode)
-    videoID = models.ForeignKey(Video)
+    encode_profile = models.ForeignKey(Encode, on_delete=models.CASCADE)
+    videoID = models.ForeignKey(Video, on_delete=models.CASCADE)
     encode_url = models.CharField('Destination URL', max_length=500, null=True, blank=True)
     url_date = models.DateTimeField('URL Updated', null=True, blank=True)
     encode_duration = models.CharField('Duration (sec)', max_length=50, null=True, blank=True)
@@ -613,7 +613,7 @@ class URL(models.Model):
     class Meta:
         get_latest_by = 'url_date'
 
-    def __unicode__(self):
+    def __str__(self):
         return u'{video_id} : {encode_profile} : {date}'.format(
             video_id=self.videoID.edx_id,
             encode_profile=self.encode_profile.encode_name,
@@ -669,7 +669,7 @@ class VedaUpload(models.Model):
     class Meta:
         get_latest_by = 'upload_date'
 
-    def __unicode__(self):
+    def __str__(self):
         return u'{client_information} {upload_filename} {status_email} {file_complete}'.format(
             client_information=self.client_information,
             upload_filename=self.upload_filename,
@@ -695,7 +695,7 @@ class TranscriptCredentials(TimeStampedModel):
         unique_together = ('org', 'provider')
         verbose_name_plural = 'Transcript Credentials'
 
-    def __unicode__(self):
+    def __str__(self):
         return u'{org} - {provider}'.format(org=self.org, provider=self.provider)
 
 
@@ -703,7 +703,7 @@ class TranscriptProcessMetadata(TimeStampedModel):
     """
     Model to contain third party transcript process metadata.
     """
-    video = models.ForeignKey(Video, related_name='transcript_processes')
+    video = models.ForeignKey(Video, related_name='transcript_processes', on_delete=models.CASCADE)
     provider = models.CharField('Transcript provider', max_length=50, choices=TranscriptProvider.CHOICES)
     process_id = models.CharField('Process id', max_length=255)
     translation_id = models.CharField(
@@ -728,11 +728,11 @@ class TranscriptProcessMetadata(TimeStampedModel):
         Keyword Arguments:
             fields(dict): dict containing all the fields to be updated.
         """
-        for attr, value in fields.iteritems():
+        for attr, value in fields.items():
             setattr(self, attr, value)
         self.save()
 
-    def __unicode__(self):
+    def __str__(self):
         return u'{video} - {provider} - {lang}'.format(
             video=self.video.edx_id,
             provider=self.provider,

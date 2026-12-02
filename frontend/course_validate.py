@@ -6,7 +6,7 @@ import json
 import yaml
 import datetime
 
-from frontend_env import *
+from frontend.frontend_env import *  # noqa: F401,F403
 
 
 class VEDACat(object):
@@ -32,7 +32,7 @@ class VEDACat(object):
         """
         with open(self.model_yaml, 'r') as stream:
             try:
-                set_dict = yaml.load(stream)
+                set_dict = yaml.safe_load(stream)
                 return set_dict
             except yaml.YAMLError as exc:
                 return None
