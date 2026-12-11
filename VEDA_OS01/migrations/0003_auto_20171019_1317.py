@@ -16,11 +16,11 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='transcriptcredentials',
             name='api_key',
-            field=fernet_fields.fields.EncryptedTextField(max_length=255, verbose_name=b'API key'),
+            field=fernet_fields.fields.EncryptedTextField(max_length=255, verbose_name='API key'),
         ),
         migrations.AlterField(
             model_name='transcriptcredentials',
             name='api_secret',
-            field=fernet_fields.fields.EncryptedTextField(max_length=255, verbose_name=b'API secret'),
+            field=fernet_fields.fields.EncryptedTextField(max_length=255, verbose_name='API secret'),
         ),
     ]

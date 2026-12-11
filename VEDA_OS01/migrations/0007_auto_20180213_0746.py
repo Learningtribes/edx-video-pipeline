@@ -15,6 +15,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='course',
             name='institution',
-            field=models.CharField(help_text=b'Organization of the course.', max_length=255, verbose_name=b'Inst. Code'),
+            field=models.CharField(help_text='Organization of the course.', max_length=255, verbose_name='Inst. Code'),
         ),
     ]

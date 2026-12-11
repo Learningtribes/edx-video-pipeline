@@ -43,21 +43,21 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='course',
             name='course_hold',
-            field=models.BooleanField(default=True, help_text=b'Tells whether this course is active.', verbose_name=b'Course Active'),
+            field=models.BooleanField(default=True, help_text='Tells whether this course is active.', verbose_name='Course Active'),
         ),
         migrations.AlterField(
             model_name='course',
             name='course_name',
-            field=models.CharField(help_text=b'Name of this course', max_length=255, verbose_name=b'Course Name'),
+            field=models.CharField(help_text='Name of this course', max_length=255, verbose_name='Course Name'),
         ),
         migrations.AlterField(
             model_name='course',
             name='edx_classid',
-            field=models.CharField(help_text=b'Course number to identify the course.', max_length=255, verbose_name=b'Class ID'),
+            field=models.CharField(help_text='Course number to identify the course.', max_length=255, verbose_name='Class ID'),
         ),
         migrations.AlterField(
             model_name='course',
             name='institution',
-            field=models.CharField(help_text=b'Organization of the course.', max_length=50, verbose_name=b'Inst. Code'),
+            field=models.CharField(help_text='Organization of the course.', max_length=50, verbose_name='Inst. Code'),
         ),
     ]

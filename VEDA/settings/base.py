@@ -153,7 +153,6 @@ INSTALLED_APPS = (
     'django.contrib.admin',
     'rest_framework.authtoken',
     'oauth2_provider',
-    'oauth_bridge',
     'rest_framework',
     'django_filters',
     'corsheaders',

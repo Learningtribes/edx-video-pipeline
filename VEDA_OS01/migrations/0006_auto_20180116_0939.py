@@ -15,6 +15,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='video',
             name='edx_id',
-            field=models.TextField(verbose_name=b'VEDA Video ID'),
+            field=models.TextField(verbose_name='VEDA Video ID'),
         ),
     ]
