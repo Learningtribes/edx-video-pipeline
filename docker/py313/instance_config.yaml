@@ -17,7 +17,10 @@ debug: true
 # Writable work dir for the non-root `veda` user (see control/control_env.py)
 VEDA_WORKING: "/edx/var/veda/working"
 
-# LocalStack S3 (AWS_ENDPOINT_URL_S3 is also set in compose for botocore)
+# S3: one LocalStack owned by the devstack and shared by every module.
+# AWS_ENDPOINT_URL_S3 is set per service in compose; buckets are pre-created by the devstack,
+# so this stack never creates or drops one. Names follow the production layout: the platform's
+# ingest bucket and VEDA's own buckets are separate, exactly as in production.
 veda_access_key_id: "test"
 veda_secret_access_key: "test"
 veda_upload_bucket: "veda-upload"
@@ -30,7 +33,7 @@ aws_video_images_bucket: "veda-images"
 aws_video_images_prefix: "video-images/"
 aws_video_transcripts_bucket: "veda-transcripts"
 aws_video_transcripts_prefix: "video-transcripts/"
-s3_base_url: "http://localhost:9000"
+s3_base_url: "http://127.0.0.1:4566"
 veda_base_url: "http://localhost:8000"
 multi_upload_barrier: 2000000000
 

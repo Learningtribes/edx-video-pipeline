@@ -1,6 +1,8 @@
 # C5 — Local VEDA stack (Python 3.13)
 
-First runnable local VEDA environment. Wires **pipeline image A** and **worker image B** to local MySQL 8, RabbitMQ, and LocalStack S3. This replaces the non-working legacy `docker/` hub images (no Dockerfiles, disconnected services).
+First runnable local VEDA environment. Wires **pipeline image A** and **worker image B** to local
+MySQL 8 and RabbitMQ, and to the **shared devstack LocalStack S3**. This replaces the non-working
+legacy `docker/` hub images (no Dockerfiles, disconnected services).
 
 ## What you get
 
@@ -10,13 +12,81 @@ First runnable local VEDA environment. Wires **pipeline image A** and **worker i
 | `veda-encode` | — | Celery worker, **ffmpeg 4.2.1-static** (A29), `platform: linux/amd64` |
 | MySQL 8 | 3307→3306 | empty schema; restore a C3 dump later for migration rehearsal |
 | RabbitMQ | 5672, 15672 | user/pass `veda`/`veda` |
-| LocalStack S3 | 9000→4566 | access key `test`/`test`; buckets created by `s3-init.sh` |
 
 Optional profiles: `--profile ingest` / `--profile deliver`.
 
-### Why LocalStack instead of MinIO
+**S3 is not part of this stack.** One LocalStack is owned by the devstack and shared by every
+module — VEDA, certificates, and platform video ingest. That is what stops the buckets from
+drifting between stacks, and it means a file uploaded by one module is visible to the others.
 
-`minio/minio` and `minio/mc` were removed from Docker Hub (2026-09). Quay still hosts historical tags, but some networks return unauthorized for `quay.io/minio/*`. C5's contract is **S3 via `AWS_ENDPOINT_URL_S3`** (C4) — LocalStack satisfies that without code changes. Swap the `localstack` service for a reachable MinIO image later if desired.
+## Shared S3 endpoint
+
+Start it once from the devstack checkout:
+
+```bash
+docker compose -f docker/py313/localstack/docker-compose.yml up -d
+```
+
+| From | Endpoint |
+| --- | --- |
+| A host process (e.g. the VEDA venv on the host) | `http://127.0.0.1:4566` |
+| A container on `dev313-network` | `http://localstack:4566` |
+| A container on any other network | `http://host.docker.internal:4566` |
+
+Credentials `test` / `test`, region `us-east-1`. Only S3 is enabled.
+
+This stack's containers use the third form. No code change is needed: `control/s3_utils.py`
+`s3_client()` does not pass `endpoint_url`, so botocore reads `AWS_ENDPOINT_URL_S3`.
+
+### Do not
+
+- **Do not hardcode `endpoint_url` in code.** Production relies on the environment variable; a
+  hardcoded endpoint would send production traffic to a local container.
+- **Do not create the buckets.** The devstack pre-creates `veda-upload`, `veda-hotstore`,
+  `veda-deliverable`, `veda-images`, `veda-transcripts`, `platform-videos` and `certs`. That is
+  why this stack no longer has an S3 init script.
+- **Do not `down -v` the LocalStack project.** It holds the `certs` bucket for the certificates
+  module.
+- **Do not upgrade LocalStack to 4.x.** 4.x requires `LOCALSTACK_AUTH_TOKEN`; the image is pinned
+  by digest to 3.8.
+- **Do not change other modules' configuration** on the devstack network.
+
+### Checksum note
+
+The devstack README warns that boto3 1.34+ CRC32 checksums can be rejected by LocalStack 3.8.
+Measured with this repo's `boto3==1.42.97`: 12 MB and 50 MB multipart uploads both succeed, with
+no checksum error in the LocalStack log. So no `request_checksum_calculation='when_required'` is
+needed. If `UploadPart` ever reports a checksum type mismatch, the fix belongs in exactly one
+place:
+
+```python
+# control/s3_utils.py, s3_client()
+boto3.client('s3', config=Config(request_checksum_calculation='when_required'), **kwargs)
+```
+
+Do not change the certificates side — the two boto3 clients are independent.
+
+## Bucket layout
+
+The local bucket names mirror the production layout, where the platform's ingest bucket and
+VEDA's own buckets are separate things:
+
+| Config key | Local bucket | Production counterpart | Who writes |
+| --- | --- | --- | --- |
+| `edx_s3_ingest_bucket` | `platform-videos` | `lt-<tenant>-videos` | the platform; VEDA polls and picks up |
+| `edx_s3_endpoint_bucket` | `veda-deliverable` | `lt-<tenant>-veda` | VEDA, after encoding |
+| `veda_upload_bucket` | `veda-upload` | `lt-<tenant>-veda` | VEDA's own about-page upload |
+| `veda_s3_hotstore_bucket` | `veda-hotstore` | `lt-<tenant>-veda` | VEDA |
+| `veda_deliverable_bucket` | `veda-deliverable` | `lt-<tenant>-veda` | VEDA |
+| `aws_video_images_bucket` | `veda-images` | `lt-<tenant>-videos` | VEDA (thumbnails) |
+| `aws_video_transcripts_bucket` | `veda-transcripts` | `lt-<tenant>-videos` | VEDA (captions) |
+
+In production three role keys collapse onto one bucket and four collapse onto another. Locally they
+are spelled out as separate buckets so a test can tell which role wrote an object. The ingest
+bucket stays distinct from VEDA's own, matching production.
+
+`s3_base_url` is only used to build a video URL handed to the external transcription vendors
+(3Play, Cielo24) so they can fetch the file. It is not used by any local test path.
 
 ## Prerequisites
 
@@ -24,6 +94,7 @@ Optional profiles: `--profile ingest` / `--profile deliver`.
 - Sibling checkouts:
   - `edx-video-pipeline` (this repo, branch `py3-master`)
   - `edx-video-worker` (branch `py3-master`)
+  - `devstack` (owns the shared LocalStack)
 - On Apple Silicon, encode builds under qemu/`linux/amd64` so the production ffmpeg artefact can be used
 - Prefetch the A29 ffmpeg pin once (smoke does this automatically):
 
@@ -37,9 +108,12 @@ Optional profiles: `--profile ingest` / `--profile deliver`.
 cd docker/py313
 export PIPELINE_REPO="$(cd ../.. && pwd)"
 export WORKER_REPO="$(cd ../../../edx-video-worker && pwd)"
-chmod +x s3-init.sh entrypoint-web.sh smoke.sh
+chmod +x entrypoint-web.sh smoke.sh
 ./smoke.sh
 ```
+
+`smoke.sh` verifies the shared LocalStack is reachable and that the expected buckets exist, but it
+never creates or deletes a bucket.
 
 Or manually:
 
@@ -51,14 +125,18 @@ docker compose logs -f veda-web
 Open:
 
 - Admin: http://localhost:8000/admin/
-- LocalStack health: http://localhost:9000/_localstack/health
+- LocalStack health: http://127.0.0.1:4566/_localstack/health
 - RabbitMQ: http://localhost:15672/
 
 ## Configuration
 
 - Django: `VEDA.settings.docker` (MySQL from env)
 - Ops YAML: `instance_config.yaml` mounted at `/edx/etc/veda/instance_config.yaml`
-- S3: `AWS_ENDPOINT_URL_S3=http://localstack:4566` (botocore 1.42.97 — no code change, C4)
+- S3: `AWS_ENDPOINT_URL_S3=http://host.docker.internal:4566` (botocore 1.42.97 — no code change, C4)
+
+`edx_s3_processed_prefix` / `edx_s3_rejected_prefix` are normally inherited from
+`static_config.yaml` (`prod-edx/processed/`, `prod-edx/rejected/`), and are left to that default
+here so the local layout matches production rather than inventing a different one.
 
 ## VAL / LMS
 
@@ -73,8 +151,10 @@ Empty MySQL is enough to prove C5. For migration rehearsal (§7.6 item 5 / C3):
 2. Load into the `mysql` service
 3. Re-run `migrate` and the §12.2 ladder
 
+Name the artefact after the tenant too: four regional tenants share that database name (§9.4.1).
+
 ## Tear down
 
 ```bash
-docker compose down -v
+docker compose down -v            # this stack only; leaves the shared LocalStack data intact
 ```
