@@ -608,7 +608,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
                     'provider': TranscriptProvider.THREE_PLAY
                 },
                 'headers': {
-                    'Authorization': 'Bearer 1234567890',
+                    'Authorization': 'JWT 1234567890',
                     'content-type': 'application/json'
                 },
                 'decode_func': json.loads,
@@ -621,7 +621,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
                     'edx_video_id': self.video.studio_id
                 },
                 'headers': {
-                    'Authorization': 'Bearer 1234567890',
+                    'Authorization': 'JWT 1234567890',
                     'content-type': 'application/json'
                 },
                 'decode_func': json.loads,
@@ -771,7 +771,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
                     'provider': TranscriptProvider.THREE_PLAY
                 },
                 'headers': {
-                    'Authorization': 'Bearer 1234567890',
+                    'Authorization': 'JWT 1234567890',
                     'content-type': 'application/json'
                 },
                 'decode_func': json.loads,
@@ -1208,7 +1208,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
                         'provider': TranscriptProvider.THREE_PLAY
                     },
                     'headers': {
-                        'Authorization': 'Bearer 1234567890',
+                        'Authorization': 'JWT 1234567890',
                         'content-type': 'application/json'
                     },
                     'decode_func': json.loads,
@@ -1245,7 +1245,7 @@ class ThreePlayTranscriptionCallbackTest(APITestCase):
                 'edx_video_id': self.video.studio_id
             },
             'headers': {
-                'Authorization': 'Bearer 1234567890',
+                'Authorization': 'JWT 1234567890',
                 'content-type': 'application/json'
             }
         }

@@ -100,8 +100,9 @@ class VALAPICall(object):
             return
 
         self.val_token = r.json()['access_token']
+        # edxval authenticates with JwtAuthentication, which reads only the `JWT` prefix.
         self.headers = {
-            'Authorization': 'Bearer ' + self.val_token,
+            'Authorization': 'JWT ' + self.val_token,
             'content-type': 'application/json'
         }
 

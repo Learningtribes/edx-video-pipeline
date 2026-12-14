@@ -66,6 +66,8 @@ class TestVALAPI(TestCase):
 
         self.VAC.val_tokengen()
         self.assertFalse(self.VAC.val_token is None)
+        # edxval authenticates with JwtAuthentication, which only reads the `JWT` prefix
+        self.assertEqual(self.VAC.headers['Authorization'], 'JWT 1234567890')
 
         response = requests.get(
             self.VAC.auth_dict['val_api_url'],
