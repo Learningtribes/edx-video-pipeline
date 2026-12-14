@@ -48,16 +48,27 @@ def mgmt(path):
         return json.load(response)
 
 
-def container_ip(container):
-    return subprocess.run(
-        ['docker', 'inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', container],
+def container_ips(container):
+    """All IPv4 addresses on the container.
+
+    With docker-compose.lms.yml the encode/deliver containers join a second network, so a single
+    ``range`` template concatenates two addresses with no separator and never matches RabbitMQ's
+    ``peer_host``. Match against every address instead.
+    """
+    raw = subprocess.run(
+        ['docker', 'inspect', '-f',
+         '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}', container],
         capture_output=True, text=True, check=True,
     ).stdout.strip()
+    return {part for part in raw.split() if part}
 
 
 def consumed_queues(container):
-    ip = container_ip(container)
-    names = {c['queue']['name'] for c in mgmt('/consumers') if c['channel_details']['peer_host'] == ip}
+    ips = container_ips(container)
+    names = {
+        c['queue']['name'] for c in mgmt('/consumers')
+        if c['channel_details']['peer_host'] in ips
+    }
     return {n for n in names if not n.endswith('.celery.pidbox')}  # Celery's own remote-control queue
 
 

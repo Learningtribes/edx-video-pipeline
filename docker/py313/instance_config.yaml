@@ -71,7 +71,7 @@ celery_threads: 1
 lms_base_url: "http://host.docker.internal:18000"
 val_token_url: "http://host.docker.internal:18000/oauth2/access_token"
 val_api_url: "http://host.docker.internal:18000/api/val/v0/videos"
-val_video_images_url: "http://host.docker.internal:18000/api/val/v0/videos/video-images"
+val_video_images_url: "http://host.docker.internal:18000/api/val/v0/videos/video-images/update/"
 val_transcript_create_url: "http://host.docker.internal:18000/api/val/v0/videos/transcripts"
 val_video_transcript_status_url: "http://host.docker.internal:18000/api/val/v0/videos"
 val_client_id: "veda-client"

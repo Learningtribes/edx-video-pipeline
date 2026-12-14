@@ -156,6 +156,8 @@ docker compose --profile ingest --profile deliver up -d
   code and reads the broker and the consumers' logs: which queue each consumer reads, that a
   `worker_encode` task reaches only the encode worker and a `supervisor_deliver` task only the
   deliver consumer, that task names match in both repositories, and that nothing is left unacked.
+  With `docker-compose.lms.yml` the encode/deliver containers sit on two networks; the contract
+  matches RabbitMQ `peer_host` against **any** container IPv4, not a concatenated inspect string.
 - `contract/s3_contract.py` (piped into `veda-web`) uploads real mp4s with Studio's metadata keys,
   runs the real discovery/ingest/hotstore code against LocalStack, and checks metadata lookup
   (lower and mixed case), the processed/rejected moves, the hotstore object, ffprobe-derived
@@ -177,6 +179,20 @@ here so the local layout matches production rather than inventing a different on
 whole keys from the instance file, so a shortened local copy would hide profiles such as
 `override` / `audio_mp3` / `youtube` / `review` and diverge from an instance that does not override
 those maps.
+
+`val_video_images_url` must be the edxval update route ending in
+`/api/val/v0/videos/video-images/update/` (trailing slash). The shorter
+`…/videos/video-images` path does not accept POST.
+
+Compose bind-mounts (avoid qemu rebuilds of the amd64 encode image): `worker.sh`,
+`video_worker/celeryapp.py`, `chunkey/`, `video_worker/video_images.py` into encode; and
+`control/veda_deliver.py` into deliver. HLS deliver records playlist `Content-Length` via HEAD on
+`edx_s3_endpoint_url` (reachable from containers); `edx_cloudfront_prefix` is often `127.0.0.1`
+and is for browser URLs only.
+
+**HLS note (D-G stays off in seed):** the pinned ffmpeg 4.2.1-static `ffprobe` can SIGSEGV on
+MPEG-TS segments. The chunker keeps `.ts` files when `ffprobe_ok` is false so a temporary local
+activation still uploads playable segments; production leaves `hls` inactive.
 
 ## VAL / LMS (plan step 8b)
 

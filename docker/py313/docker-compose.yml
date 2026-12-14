@@ -100,6 +100,9 @@ services:
       # Bind Celery 5 startup fixes without rebuilding the amd64 image under qemu.
       - ${WORKER_REPO:-../../../edx-video-worker}/worker.sh:/edx/app/veda-worker/worker.sh:ro
       - ${WORKER_REPO:-../../../edx-video-worker}/video_worker/celeryapp.py:/edx/app/veda-worker/video_worker/celeryapp.py:ro
+      # Hot-fix HLS probe / upload logic without an amd64 image rebuild.
+      - ${WORKER_REPO:-../../../edx-video-worker}/chunkey:/edx/app/veda-worker/chunkey:ro
+      - ${WORKER_REPO:-../../../edx-video-worker}/video_worker/video_images.py:/edx/app/veda-worker/video_worker/video_images.py:ro
       - veda_encode_work:/edx/var/veda/ENCODE_WORKDIR
     working_dir: /edx/app/veda-worker
     command:
@@ -160,6 +163,8 @@ services:
       VEDA_RUN_MIGRATE: "0"
     volumes:
       - ./instance_config.yaml:/edx/etc/veda/instance_config.yaml:ro
+      # Hot-fix HLS filesize HEAD without rebuilding the pipeline image.
+      - ${PIPELINE_REPO:-../..}/control/veda_deliver.py:/edx/app/veda-pipeline/control/veda_deliver.py:ro
     command: ["python", "bin/deliver"]
     extra_hosts:
       - "host.docker.internal:host-gateway"

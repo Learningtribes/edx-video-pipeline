@@ -112,6 +112,22 @@ class VedaDelivery(object):
         if 'USE_CDN' in self.auth_dict.keys():
             self.endpoint_url = '/'.join((self.auth_dict['CDN_URL'],self.encoded_file))
 
+        # HLS is uploaded by the encode worker; deliver only records the URL. Fill
+        # filesize from the master playlist when the product bytes are not local.
+        # Prefer edx_s3_endpoint_url for the HEAD: edx_cloudfront_prefix is often a
+        # host-only URL (127.0.0.1) that containers cannot reach.
+        if self.encode_profile == 'hls' and self.encoded_file and not getattr(self.video_proto, 'filesize', None):
+            head_base = self.auth_dict.get('edx_s3_endpoint_url') or self.endpoint_url
+            if head_base:
+                try:
+                    head_url = self.endpoint_url if head_base == self.endpoint_url else '/'.join(
+                        (head_base.rstrip('/'), self.encoded_file)
+                    )
+                    head = requests.head(head_url, timeout=10)
+                    self.video_proto.filesize = int(head.headers.get('Content-Length') or 0)
+                except Exception:  # pylint: disable=broad-except
+                    self.video_proto.filesize = 0
+
         u1 = URL(
             videoID=self.video_query,
             encode_profile=self.encode_query,
