@@ -22,11 +22,16 @@ def test_env_modules_import_in_a_fresh_interpreter(module):
     assert result.returncode == 0, result.stderr
 
 
-def test_deliver_starts_celery_5_with_an_argument_list():
-    loader = importlib.machinery.SourceFileLoader('veda_bin_deliver', os.path.join(REPO_ROOT, 'bin', 'deliver'))
+def _load_bin(name):
+    loader = importlib.machinery.SourceFileLoader('veda_bin_' + name, os.path.join(REPO_ROOT, 'bin', name))
     spec = importlib.util.spec_from_loader(loader.name, loader)
-    deliver = importlib.util.module_from_spec(spec)
-    loader.exec_module(deliver)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def test_deliver_starts_celery_5_with_an_argument_list():
+    deliver = _load_bin('deliver')
     config = {'celery_threads': 2, 'celery_deliver_queue': 'deliver_worker', 'celery_heal_queue': 'heal_queue'}
 
     with mock.patch.object(deliver, 'get_config', return_value=config), \
@@ -38,4 +43,18 @@ def test_deliver_starts_celery_5_with_an_argument_list():
     assert argv[argv.index('-A') + 1] == 'control.celeryapp:app'
     assert argv[argv.index('-Q') + 1] == 'deliver_worker,heal_queue'
     assert '--concurrency=2' in argv
+    assert run.call_args.kwargs.get('shell') is None
+
+
+@pytest.mark.parametrize('name, flag', [('ingest', '-i'), ('youtubecallback', '-y')])
+def test_daemon_launchers_run_loop_with_an_argument_list(name, flag):
+    """os.system with a joined string was the pre-existing form; the loop must start without a shell."""
+    module = _load_bin(name)
+    cli = module.IngestCli() if name == 'ingest' else module.YoutubeCallbackCli()
+    cli.course_id = None  # set by argument parsing in the real entry point
+
+    with mock.patch.object(module.subprocess, 'run') as run, mock.patch.object(module, 'EmailAlert'):
+        cli.run()
+
+    assert run.call_args.args[0] == [sys.executable, os.path.join(REPO_ROOT, 'bin', 'loop.py'), flag]
     assert run.call_args.kwargs.get('shell') is None

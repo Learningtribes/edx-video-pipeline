@@ -143,12 +143,8 @@ class VedaIngest(object):
         """
         self.video_proto.filesize = os.stat(self.full_filename).st_size
 
-        ff_command = ' '.join((
-            FFPROBE,
-            "\'" + self.full_filename + "\'"
-        ))
         p = subprocess.Popen(
-            ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True,
+            [FFPROBE, self.full_filename], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding='utf-8', errors='replace',
         )
 

@@ -47,11 +47,6 @@ class Validation(object):
         # Test #1
         # Assumes file is in 'work' directory of node.
         # Probe for metadata, ditch on common/found errors
-        ff_command = ' '.join((
-            FFPROBE,
-            "\"" + self.videofile + "\""
-        ))
-
         video_duration = None
 
         if int(os.path.getsize(self.videofile)) == 0:
@@ -59,7 +54,7 @@ class Validation(object):
             return False
 
         p = subprocess.Popen(
-            ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True,
+            [FFPROBE, self.videofile], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding='utf-8', errors='replace',
         )
         for line in p.stdout:
