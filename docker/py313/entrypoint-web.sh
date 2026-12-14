@@ -37,4 +37,8 @@ fi
 echo "django check..."
 python manage.py check
 
+# urls.py serves STATIC_ROOT, not the template tree. Without this, css/js/img 404.
+echo "collecting static..."
+python manage.py collectstatic --noinput
+
 exec "$@"
