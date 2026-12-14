@@ -392,10 +392,10 @@ class VedaDelivery(object):
         if self._S3_UPLOAD() is False:
             return False
 
-        self.endpoint_url = '/'.join((
-            'https://{}.s3.amazonaws.com'.format(self.auth_dict['edx_s3_endpoint_bucket']),
-            self.encoded_file
-        ))
+        # edx_s3_endpoint_url lets a non-AWS S3 (LocalStack) serve the deliverable URL it validates
+        endpoint_base = self.auth_dict.get('edx_s3_endpoint_url') or \
+            'https://{}.s3.amazonaws.com'.format(self.auth_dict['edx_s3_endpoint_bucket'])
+        self.endpoint_url = '/'.join((endpoint_base, self.encoded_file))
         return True
 
     def _S3_UPLOAD(self):

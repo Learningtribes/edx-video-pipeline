@@ -31,6 +31,8 @@ veda_s3_hotstore_bucket: "veda-hotstore"
 veda_deliverable_bucket: "veda-deliverable"
 edx_s3_ingest_bucket: "platform-videos"
 edx_s3_endpoint_bucket: "veda-deliverable"
+# Local only: the deliverable URL is validated against LocalStack, not the public AWS hostname.
+edx_s3_endpoint_url: "http://host.docker.internal:4566/veda-deliverable"
 edx_s3_ingest_prefix: "ingest/"
 aws_video_images_bucket: "veda-images"
 aws_video_images_prefix: "video-images/"

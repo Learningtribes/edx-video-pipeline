@@ -75,6 +75,7 @@ VEDA's own buckets are separate things:
 | --- | --- | --- | --- |
 | `edx_s3_ingest_bucket` | `platform-videos` | `lt-<tenant>-videos` | the platform; VEDA polls and picks up |
 | `edx_s3_endpoint_bucket` | `veda-deliverable` | `lt-<tenant>-veda` | VEDA, after encoding |
+| `edx_s3_endpoint_url` | `http://host.docker.internal:4566/veda-deliverable` (LocalStack) | unset, so the public `https://<bucket>.s3.amazonaws.com` URL is used | VEDA, deliverable URL validated after upload |
 | `veda_upload_bucket` | `veda-upload` | `lt-<tenant>-veda` | VEDA's own about-page upload |
 | `veda_s3_hotstore_bucket` | `veda-hotstore` | `lt-<tenant>-veda` | VEDA |
 | `veda_deliverable_bucket` | `veda-deliverable` | `lt-<tenant>-veda` | VEDA |
