@@ -31,17 +31,17 @@ CEL_BROKER = 'amqp://{rabbitmq_user}:{rabbitmq_pass}@{rabbitmq_broker}:5672//{ra
 app = Celery(
     auth_dict.setdefault('celery_app_name', 'veda'),
     broker=CEL_BROKER,
-    include=['celeryapp'],
+    include=['control.celeryapp'],
 )
 
 app.conf.update(
-    BROKER_CONNECTION_TIMEOUT=60,
-    CELERY_IGNORE_RESULT=True,
-    CELERY_TASK_RESULT_EXPIRES=10,
-    CELERYD_PREFETCH_MULTIPLIER=1,
-    CELERY_ACCEPT_CONTENT=['json'],
-    CELERY_TASK_PUBLISH_RETRY=True,
-    CELERY_TASK_PUBLISH_RETRY_POLICY={
+    broker_connection_timeout=60,
+    task_ignore_result=True,
+    result_expires=10,
+    worker_prefetch_multiplier=1,
+    accept_content=['json'],
+    task_publish_retry=True,
+    task_publish_retry_policy={
         "max_retries": 3,
         "interval_start": 0,
         "interval_step": 1,

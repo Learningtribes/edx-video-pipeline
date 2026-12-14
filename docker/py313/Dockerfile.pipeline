@@ -46,6 +46,10 @@ RUN set -eux; \
 
 WORKDIR /edx/app/veda-pipeline
 
+# The bin/ scripts import VEDA and control from the repository root. Production
+# gets this from the role's environment file (veda_pipeline_worker_environment).
+ENV PYTHONPATH=/edx/app/veda-pipeline
+
 COPY . .
 RUN pip install --no-cache-dir -r requirements.txt \
     && mkdir -p /edx/etc/veda /edx/var/veda/working /var/tmp \

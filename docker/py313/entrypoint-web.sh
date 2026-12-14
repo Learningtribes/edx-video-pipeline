@@ -30,6 +30,10 @@ if [[ "${VEDA_RUN_MIGRATE:-1}" == "1" ]]; then
   python manage.py migrate --noinput
 fi
 
+if [[ "${VEDA_SEED_LOCAL:-1}" == "1" ]]; then
+  python docker/py313/seed_local.py
+fi
+
 echo "django check..."
 python manage.py check
 

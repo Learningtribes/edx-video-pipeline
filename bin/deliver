@@ -1,12 +1,14 @@
 #!/usr/bin/env python
 import os
+import subprocess
 import sys
 import argparse
-from VEDA.utils import get_config
 
 project_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if project_path not in sys.path:
     sys.path.append(project_path)
+
+from VEDA.utils import get_config
 
 
 class DeliverCli(object):
@@ -24,8 +26,6 @@ class DeliverCli(object):
         self.ROOT_DIR = os.path.dirname(os.path.dirname(
             os.path.abspath(__file__)
         ))
-        self.celery_daemon = os.path.join(self.ROOT_DIR, 'control', 'celeryapp.py')
-
     def get_args(self):
         parser = argparse.ArgumentParser()
         parser.usage = '''
@@ -54,17 +54,19 @@ class DeliverCli(object):
         auth_dict = get_config()
 
         if auth_dict is not None:
-            os.system(
-                ' '.join((
-                    'python',
-                    self.celery_daemon,
+            # Celery 5 no longer accepts "worker" as argv of `python celeryapp.py`; use the CLI.
+            subprocess.run(
+                [
+                    sys.executable, '-m', 'celery',
+                    '-A', 'control.celeryapp:app',
                     'worker',
                     '--loglevel=info',
                     '--concurrency=' + str(auth_dict['celery_threads']),
-                    '-Q ' + auth_dict['celery_deliver_queue'] + ',' + auth_dict['celery_heal_queue'],
-                    '-n deliver.%h',
-                    '--without-gossip --without-mingle'
-                ))
+                    '-Q', auth_dict['celery_deliver_queue'] + ',' + auth_dict['celery_heal_queue'],
+                    '-n', 'deliver.%h',
+                    '--without-gossip', '--without-mingle',
+                ],
+                check=False,
             )
 
 

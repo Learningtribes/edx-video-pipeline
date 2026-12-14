@@ -134,6 +134,34 @@ Open:
 - LocalStack health: http://127.0.0.1:4566/_localstack/health
 - RabbitMQ: http://localhost:15672/
 
+## Seed data
+
+`veda-web` runs `seed_local.py` after `migrate` (set `VEDA_SEED_LOCAL=0` to skip). A new database
+has no encode profiles, so without it ingest finds nothing to encode and marks every video
+`Complete`. It does what production's `veda_web_frontend` role does — `loaddata encodes` and
+`create_oauth_client` for the encode worker's REST client — and then switches the `hls` profile
+off (plan D-G). It is idempotent.
+
+## Contract checks (plan step 8a)
+
+Queue routing and S3 need no platform. With LocalStack up and the stack started with both profiles:
+
+```bash
+docker compose --profile ingest --profile deliver up -d
+./contract/run_8a.sh
+```
+
+- `contract/queue_routing.py` (host, stdlib) publishes through each repository's real publisher
+  code and reads the broker and the consumers' logs: which queue each consumer reads, that a
+  `worker_encode` task reaches only the encode worker and a `supervisor_deliver` task only the
+  deliver consumer, that task names match in both repositories, and that nothing is left unacked.
+- `contract/s3_contract.py` (piped into `veda-web`) uploads real mp4s with Studio's metadata keys,
+  runs the real discovery/ingest/hotstore code against LocalStack, and checks metadata lookup
+  (lower and mixed case), the processed/rejected moves, the hotstore object, ffprobe-derived
+  duration, the queued status and SigV4 on the configured region. Only the VAL client is replaced.
+
+The runner stops `veda-ingest` while it runs, because the daemon polls the same prefix.
+
 ## Configuration
 
 - Django: `VEDA.settings.docker` (MySQL from env)

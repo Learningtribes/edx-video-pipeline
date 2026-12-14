@@ -9,6 +9,7 @@ import os
 import sys
 
 import django
+from django.apps import apps
 from django.db import reset_queries
 
 # Django 4+ removed django.utils.timezone.utc
@@ -20,7 +21,7 @@ if project_path not in sys.path:
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'VEDA.settings.local')
 
-if not django.apps.apps.ready:
+if not apps.ready:
     django.setup()
 
 from VEDA_OS01.models import Institution

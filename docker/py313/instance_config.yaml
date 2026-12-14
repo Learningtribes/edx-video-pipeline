@@ -23,6 +23,9 @@ VEDA_WORKING: "/edx/var/veda/working"
 # ingest bucket and VEDA's own buckets are separate, exactly as in production.
 veda_access_key_id: "test"
 veda_secret_access_key: "test"
+# Production sets both names to the same bucket (video_pipeline_base defaults); the ingest
+# daemon reads veda_s3_upload_bucket and the staff UI reads veda_upload_bucket.
+veda_s3_upload_bucket: "veda-upload"
 veda_upload_bucket: "veda-upload"
 veda_s3_hotstore_bucket: "veda-hotstore"
 veda_deliverable_bucket: "veda-deliverable"
@@ -34,7 +37,22 @@ aws_video_images_prefix: "video-images/"
 aws_video_transcripts_bucket: "veda-transcripts"
 aws_video_transcripts_prefix: "video-transcripts/"
 s3_base_url: "http://127.0.0.1:4566"
+# Public base of the delivered files; production puts CloudFront here. URL = prefix/<file>.
+edx_cloudfront_prefix: "http://127.0.0.1:4566/veda-deliverable"
+instance_prefix: ""
 veda_base_url: "http://localhost:8000"
+
+# Alerting (SES is not enabled in the shared LocalStack, so these only satisfy the key lookups)
+veda_noreply_email: "veda-noreply@example.com"
+admin_email: "admin@example.com"
+
+# VEDA's own REST API, called by the encode worker. Reached over the compose network.
+# The OAuth client must exist in this VEDA database (created in step 9).
+veda_api_url: "http://veda-web:8000/api"
+veda_auth_url: "http://veda-web:8000/veda_auth"
+veda_token_url: "http://veda-web:8000/o/token"
+veda_client_id: "video-pipeline-client-id"
+veda_secret_key: "video-pipeline-client-secret"
 multi_upload_barrier: 2000000000
 
 # RabbitMQ
