@@ -1,4 +1,11 @@
 # Image A — edx-video-pipeline (web / ingest / deliver / callback)
+#
+# Also carries the production ffmpeg 4.2.1-static pin (A29). Ingest metadata and
+# mezzanine validation shell out to `ffprobe` by name, and in production they find
+# it because the pipeline and the encode worker share one host. In containers they
+# do not, so the binary has to be in this image too. Same artefact and checksum as
+# the worker image; the tarball is fetched once into the worker repo
+# (edx-video-worker/docker/fetch-ffmpeg.sh) and reused from there.
 FROM python:3.13-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -7,13 +14,35 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DJANGO_SETTINGS_MODULE=VEDA.settings.docker \
     VIDEO_PIPELINE_CFG=/edx/etc/veda/instance_config.yaml
 
+ARG FFMPEG_URL=https://johnvansickle.com/ffmpeg/old-releases/ffmpeg-4.2.1-amd64-static.tar.xz
+ARG FFMPEG_SHA256=93584d7bd016fa1ba484610477890e34925bdc88c6e013249bdd963a69485654
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         default-libmysqlclient-dev \
         pkg-config \
         curl \
+        xz-utils \
+        ca-certificates \
         bash \
     && rm -rf /var/lib/apt/lists/*
+
+COPY docker/vendor/ /tmp/ffmpeg-vendor/
+RUN set -eux; \
+    mkdir -p /usr/local/src/ffmpeg_sources /tmp/ffmpeg; \
+    if [ -f /tmp/ffmpeg-vendor/ffmpeg-4.2.1-amd64-static.tar.xz ]; then \
+      cp /tmp/ffmpeg-vendor/ffmpeg-4.2.1-amd64-static.tar.xz /tmp/ffmpeg/ffmpeg.tar.xz; \
+    else \
+      curl --http1.1 --retry 10 --retry-all-errors --retry-delay 2 \
+        -fsSL "${FFMPEG_URL}" -o /tmp/ffmpeg/ffmpeg.tar.xz; \
+    fi; \
+    echo "${FFMPEG_SHA256}  /tmp/ffmpeg/ffmpeg.tar.xz" | sha256sum -c -; \
+    tar -xJf /tmp/ffmpeg/ffmpeg.tar.xz -C /tmp/ffmpeg; \
+    mv /tmp/ffmpeg/ffmpeg-4.2.1-amd64-static /usr/local/src/ffmpeg_sources/; \
+    ln -sf /usr/local/src/ffmpeg_sources/ffmpeg-4.2.1-amd64-static/ffmpeg /usr/bin/ffmpeg; \
+    ln -sf /usr/local/src/ffmpeg_sources/ffmpeg-4.2.1-amd64-static/ffprobe /usr/bin/ffprobe; \
+    rm -rf /tmp/ffmpeg /tmp/ffmpeg-vendor; \
+    ffprobe -version | head -1
 
 WORKDIR /edx/app/veda-pipeline
 

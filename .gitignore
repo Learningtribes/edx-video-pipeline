@@ -8,6 +8,9 @@ static/
 sandbox.db
 pipeline.db
 .venv-py313/
+
+# Pre-fetched ffmpeg pin for the image build (see docker/py313/Dockerfile.pipeline).
+docker/vendor/*.tar.xz
 .venv/
 
 .coverage

@@ -8,7 +8,7 @@ legacy `docker/` hub images (no Dockerfiles, disconnected services).
 
 | Service | Port | Notes |
 | --- | --- | --- |
-| `veda-web` | 8000 | gunicorn + migrate on start |
+| `veda-web` | 8000 | gunicorn + migrate on start; **ffmpeg 4.2.1-static** (A29), because ingest and validation call `ffprobe` |
 | `veda-encode` | — | Celery worker, **ffmpeg 4.2.1-static** (A29), `platform: linux/amd64` |
 | MySQL 8 | 3307→3306 | empty schema; restore a C3 dump later for migration rehearsal |
 | RabbitMQ | 5672, 15672 | user/pass `veda`/`veda` |
@@ -96,11 +96,17 @@ bucket stays distinct from VEDA's own, matching production.
   - `edx-video-worker` (branch `py3-master`)
   - `devstack` (owns the shared LocalStack)
 - On Apple Silicon, encode builds under qemu/`linux/amd64` so the production ffmpeg artefact can be used
-- Prefetch the A29 ffmpeg pin once (smoke does this automatically):
+- Prefetch the A29 ffmpeg pin once. Both images consume it: the worker image reads it from its own
+  repo, the pipeline image reads a copy placed in this repo.
 
 ```bash
 "${WORKER_REPO}/docker/fetch-ffmpeg.sh"
+cp "${WORKER_REPO}/docker/vendor/ffmpeg-4.2.1-amd64-static.tar.xz" "${PIPELINE_REPO}/docker/vendor/"
 ```
+
+The copy is gitignored. If it is absent the pipeline image falls back to downloading the same URL and
+still refuses to build on a checksum mismatch, so a missing file only costs a download, never a
+different binary.
 
 ## Bring-up
 
