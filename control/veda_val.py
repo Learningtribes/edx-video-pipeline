@@ -122,6 +122,15 @@ class VALAPICall(object):
 
         self.send_val_data()
 
+    @staticmethod
+    def _unique_course_entries(course_ids):
+        """
+        VAL rejects duplicate course rows (HTTP 500 on the edxval unique constraint),
+        so each stripped, non-blank course id is sent once, in first-seen order.
+        """
+        unique_ids = dict.fromkeys(course_id.strip() for course_id in course_ids if course_id.strip())
+        return [{course_id: None} for course_id in unique_ids]
+
     def send_val_data(self):
         """
         VAL is very tetchy -- it needs a great deal of specific info or it will fail
@@ -185,21 +194,16 @@ class VALAPICall(object):
         """
         Sort out courses
         """
-        val_courses = []
+        course_ids = []
         if self.val_status != 'invalid_token':
-            for f in self.video_object.inst_class.local_storedir.split(','):
-                if f.strip() not in val_courses and len(f.strip()) > 0:
-                    val_courses.append({f.strip(): None})
-
-        for g in self.video_proto.platform_course_url:
-            if g.strip() not in val_courses:
-                val_courses.append({g.strip(): None})
+            course_ids.extend(self.video_object.inst_class.local_storedir.split(','))
+        course_ids.extend(self.video_proto.platform_course_url)
 
         self.val_data = {
             'client_video_id': self.video_proto.client_title,
             'duration': self.video_proto.duration,
             'edx_video_id': self.video_proto.val_id,
-            'courses': val_courses
+            'courses': self._unique_course_entries(course_ids)
         }
 
         r1 = requests.get(

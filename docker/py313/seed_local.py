@@ -13,6 +13,7 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'VEDA.settings.docker')
 django.setup()
 
+from django.contrib.auth.models import User  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 
 from VEDA.utils import get_config  # noqa: E402
@@ -22,6 +23,9 @@ config = get_config()
 
 call_command('loaddata', 'encodes')
 Encode.objects.filter(product_spec='hls').update(profile_active=False)
+
+# The legacy token hack (VEDA_OS01.api.token_finisher) attaches every token to user pk=1.
+User.objects.get_or_create(pk=1, defaults={'username': 'veda-admin', 'is_staff': True, 'is_superuser': True})
 
 # The encode worker authenticates to VEDA's REST API with these (veda_client_id / veda_secret_key).
 call_command(

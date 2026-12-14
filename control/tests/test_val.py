@@ -78,6 +78,16 @@ class TestVALAPI(TestCase):
         self.assertFalse(response.status_code == 404)
         self.assertFalse(response.status_code > 299)
 
+    def test_unique_course_entries_sends_each_course_once(self):
+        """
+        VAL rejects duplicate course rows with HTTP 500, so each course id is sent once,
+        in first-seen order, and blank ids are dropped.
+        """
+        entries = VALAPICall._unique_course_entries(
+            ['course-v1:EDX+A+1', 'course-v1:EDX+A+1 ', '', 'course-v1:EDX+B+2']
+        )
+        self.assertEqual(entries, [{'course-v1:EDX+A+1': None}, {'course-v1:EDX+B+2': None}])
+
     @data(
         {
             'encode_list': [],
