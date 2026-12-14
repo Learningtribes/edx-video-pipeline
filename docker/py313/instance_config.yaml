@@ -78,13 +78,9 @@ val_client_id: "veda-client"
 val_secret_key: "veda-secret"
 val_username: "veda"
 val_password: "veda"
-val_profile_dict:
-  mobile_low:
-    - mobile_low
-  desktop_mp4:
-    - desktop_mp4
-  hls:
-    - hls
+# Do not set val_profile_dict or encode_dict here: get_config shallow-merges
+# instance over static_config.yaml, so a local copy would replace the full maps.
+# Leave them to static_config.yaml so local matches an instance that does not override.
 
 JWT_AUTH:
   JWT_SECRET_KEY: "lms-secret"
@@ -102,15 +98,3 @@ three_play_api_transcript_url: "https://static.3playmedia.com/"
 sg_server_path: ""
 sg_script_name: ""
 sg_script_key: ""
-
-encode_dict:
-  review_proc:
-    - review
-  mobile_override:
-    - override
-  s3_proc:
-    - mobile_low
-    - desktop_mp4
-    - hls
-  yt_proc:
-    - youtube

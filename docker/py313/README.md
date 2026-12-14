@@ -173,6 +173,11 @@ The runner stops `veda-ingest` while it runs, because the daemon polls the same 
 `static_config.yaml` (`prod-edx/processed/`, `prod-edx/rejected/`), and are left to that default
 here so the local layout matches production rather than inventing a different one.
 
+`encode_dict` and `val_profile_dict` are also left to `static_config.yaml`. `get_config` replaces
+whole keys from the instance file, so a shortened local copy would hide profiles such as
+`override` / `audio_mp3` / `youtube` / `review` and diverge from an instance that does not override
+those maps.
+
 ## VAL / LMS (plan step 8b)
 
 `manage.py check` / migrate / S3 / RabbitMQ / ffmpeg do **not** require an LMS. Anything that calls VAL does: the
