@@ -172,10 +172,34 @@ The runner stops `veda-ingest` while it runs, because the daemon polls the same 
 `static_config.yaml` (`prod-edx/processed/`, `prod-edx/rejected/`), and are left to that default
 here so the local layout matches production rather than inventing a different one.
 
-## VAL / LMS
+## VAL / LMS (plan step 8b)
 
-`instance_config.yaml` points VAL URLs at `host.docker.internal:18000`.  
-`manage.py check` / migrate / S3 / RabbitMQ / ffmpeg do **not** require LMS. End-to-end Studio upload and VAL JWT (A24/B6) need a running local LMS with `edxval` and the VEDA client in `JWT_ISSUERS`.
+`manage.py check` / migrate / S3 / RabbitMQ / ffmpeg do **not** require an LMS. Anything that calls VAL does: the
+token request (`/oauth2/access_token`, `token_type=jwt`) and the VAL write (`/api/val/v0/videos`).
+
+**What the LMS needs (data only, no platform code, no `JWT_ISSUERS` entry):** an OAuth Application with
+`client_id`/`client_secret` equal to `val_client_id`/`val_secret_key` (password grant), and a user equal to
+`val_username`/`val_password` holding the `edxval` model permissions. edxval authenticates with
+`JwtAuthentication`, which reads only `Authorization: JWT <token>`; a `Bearer` header is treated as no credentials.
+
+**Reaching the LMS from the containers.** A py313 LMS accepts only the Host headers in its `ALLOWED_HOSTS`
+(`localhost`, `127.0.0.1`, `lms`, `cms` and its own container name), so `host.docker.internal` is answered with a
+bare 400. Join the VEDA containers to the LMS run's network and use the LMS container name, as the discovery,
+XQueue and certificates sidecars do:
+
+```bash
+export VEDA_LMS_NETWORK=veda8b-network            # <run>-network
+export VEDA_LMS_BASE=http://veda8b-runtime:18000  # <run>-runtime; 18000 is the port inside the container
+sed "s#http://host.docker.internal:18000#$VEDA_LMS_BASE#g" instance_config.yaml > instance_config.lms.yaml
+docker compose -f docker-compose.yml -f docker-compose.lms.yml up -d
+```
+
+Without these files the stack behaves exactly as before.
+
+```bash
+python3 contract/val_contract.py http://localhost:18100   # host: what the LMS accepts (8 checks)
+docker exec -i veda-py313-veda-web-1 python - < contract/val_from_veda.py   # container: VEDA's own VALAPICall (5 checks)
+```
 
 ## C3 dump (later)
 
