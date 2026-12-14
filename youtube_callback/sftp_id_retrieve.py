@@ -301,7 +301,7 @@ def _process_errors(upload_data, reports_file):
     errors_file = os.path.join(workdir, reports_file.replace("report-", "errors-"))
 
     error_code_index = error_message_index = 0
-    error_message_pattern = re.compile('Duplicate video ID is \[(?P<thing>[0-9a-zA-Z_-]*)\]')
+    error_message_pattern = re.compile(r'Duplicate video ID is \[(?P<thing>[0-9a-zA-Z_-]*)\]')
 
     try:
         with open(errors_file, 'rb') as csvfile:

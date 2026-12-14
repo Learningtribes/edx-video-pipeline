@@ -58,8 +58,11 @@ class Validation(object):
             LOGGER.info('[VALIDATION] {id} : CORRUPT/File size is zero'.format(id=self.videofile))
             return False
 
-        p = subprocess.Popen(ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True)
-        for line in iter(p.stdout.readline, b''):
+        p = subprocess.Popen(
+            ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True,
+            encoding='utf-8', errors='replace',
+        )
+        for line in p.stdout:
             if "Invalid data found when processing input" in line:
                 LOGGER.info('[VALIDATION] {id} : CORRUPT/Invalid data on input'.format(id=self.videofile))
                 return False

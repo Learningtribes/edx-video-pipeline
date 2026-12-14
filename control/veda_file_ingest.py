@@ -147,9 +147,12 @@ class VedaIngest(object):
             FFPROBE,
             "\'" + self.full_filename + "\'"
         ))
-        p = subprocess.Popen(ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True)
+        p = subprocess.Popen(
+            ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True,
+            encoding='utf-8', errors='replace',
+        )
 
-        for line in iter(p.stdout.readline, b''):
+        for line in p.stdout:
             if "Duration: " in line:
 
                 self.video_proto.duration = line.split(',')[0].split(' ')[-1]
