@@ -7,7 +7,7 @@ import logging
 import subprocess
 
 import boto3
-from botocore.exceptions import NoCredentialsError
+from botocore.exceptions import ClientError, NoCredentialsError
 
 from control.control_env import *  # noqa: F401,F403
 from control.veda_encode import VedaEncode
@@ -37,14 +37,17 @@ class EmailAlert(object):
         except NoCredentialsError:
             return
 
-        client.send_email(
-            Source=self.auth_dict['veda_noreply_email'],
-            Destination={'ToAddresses': [self.auth_dict['admin_email']]},
-            Message={
-                'Subject': {'Data': email_subject},
-                'Body': {'Text': {'Data': email_body}},
-            },
-        )
+        try:
+            client.send_email(
+                Source=self.auth_dict['veda_noreply_email'],
+                Destination={'ToAddresses': [self.auth_dict['admin_email']]},
+                Message={
+                    'Subject': {'Data': email_subject},
+                    'Body': {'Text': {'Data': email_body}},
+                },
+            )
+        except ClientError:
+            LOGGER.warning('SES alert not sent (local/dev): %s', email_subject)
 
 
 class Output(object):

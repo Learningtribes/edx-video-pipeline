@@ -75,7 +75,7 @@ def institution_name(request):
 
 def inst_id_validate(request):
     if request.method == 'POST':
-        inst_code = request.POST['input_text']
+        inst_code = request.POST.get('input_text') or request.POST.get('inst_code')
         VC1 = VEDACat(inst_code=inst_code)
         return_text = VC1.institution_code_validate()
 
@@ -90,7 +90,7 @@ def inst_id_validate(request):
 
 def institution_data(request):
     if request.method == 'POST':
-        inst_code = request.POST['input_text']
+        inst_code = request.POST.get('input_text') or request.POST.get('inst_code')
         VC1 = VEDACat(inst_code=inst_code)
         return_text = VC1.institution_data()
 

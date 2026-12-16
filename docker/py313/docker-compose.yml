@@ -74,6 +74,8 @@ services:
     volumes:
       - ./instance_config.yaml:/edx/etc/veda/instance_config.yaml:ro
       - ./entrypoint-web.sh:/edx/app/veda-pipeline/docker/py313/entrypoint-web.sh:ro
+      - ${PIPELINE_REPO:-../..}/templates:/edx/app/veda-pipeline/templates:ro
+      - ${PIPELINE_REPO:-../..}/frontend:/edx/app/veda-pipeline/frontend:ro
     entrypoint: ["/bin/bash", "/edx/app/veda-pipeline/docker/py313/entrypoint-web.sh"]
     command: ["gunicorn", "VEDA.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
     ports:

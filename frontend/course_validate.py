@@ -54,21 +54,35 @@ class VEDACat(object):
         for i in inst_query:
             self.inst_list[i.institution_code] = i.institution_name
 
-    def validate_inst(inst_code):
+    def validate_inst(self, inst_code=None):
         """
-        check 3 digit institution code
+        Return institution name when code exists, or '0' when it is available.
         """
+        code = inst_code or self.inst_code
         try:
-            i = Institution.objects.filter(
-                institution_code=inst_code,
-            )
-            data = i[0].institution_name
-        except:
-            """
-            If Institution does not Exist // since there are some blank fields
-            """
-            data = '0'
-        return data
+            institution = Institution.objects.get(institution_code=code)
+            return institution.institution_name
+        except Institution.DoesNotExist:
+            return '0'
+
+    def institution_code_validate(self):
+        """True/available when code is unused (JSON '0'); otherwise the existing name."""
+        code = self.inst_code
+        if not code or len(code) != 3:
+            return False
+        return self.validate_inst(code)
+
+    def course_id_validate(self):
+        """Return whether edx_classid is unique for the institution (JSON true/false)."""
+        self.inst_code = getattr(self, 'institution', None) or self.inst_code
+        edx_classid = getattr(self, 'edx_classid', '') or ''
+        if len(edx_classid) == 0:
+            return True
+        return self.validate_code(edx_classid)
+
+    def new_institution(self):
+        """Switch the form into NEWINST mode (client reads any JSON truthy response)."""
+        return True
 
     def institution_data(self):
         inst_data = {}
@@ -182,7 +196,13 @@ class VEDACat(object):
                 )
             return code[0:5]
 
-    def course_add(self, return_data):
+    def course_add(self):
+        return_data = getattr(self, 'return_data', None)
+        if not return_data:
+            return False
+        return self._course_add_from_json(return_data)
+
+    def _course_add_from_json(self, return_data):
         data = json.loads(return_data)
         c1 = Course(institution=data['institution'])
 
@@ -203,10 +223,10 @@ class VEDACat(object):
         """
         decode_data = data
         for a, b in decode_data.items():
-            if isinstance(b, unicode):
+            if isinstance(b, str):
                 try:
                     b.encode('ascii')
-                except:
+                except UnicodeEncodeError:
                     data[a] = b.encode('ascii', errors='replace')
 
         """
