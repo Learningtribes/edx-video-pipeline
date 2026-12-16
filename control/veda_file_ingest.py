@@ -279,7 +279,7 @@ class VedaIngest(object):
                 v1.save()
             self.complete = True
             LOGGER.info('[INGEST] {studio_id} | {video_id} : Database record complete'.format(
-                    studio_id=self.video_proto.studio_id,
+                    studio_id=self.video_proto.s3_filename,
                     video_id=self.video_proto.veda_id
                 )
             )
