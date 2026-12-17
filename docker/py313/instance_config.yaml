@@ -81,6 +81,8 @@ val_password: "veda"
 # Do not set val_profile_dict or encode_dict here: get_config shallow-merges
 # instance over static_config.yaml, so a local copy would replace the full maps.
 # Leave them to static_config.yaml so local matches an instance that does not override.
+# The encode-matrix contract (§veda-py313-upgrade 2026-12-17) temporarily adds
+# audio_mp3 to encode_dict via instance_config.lms.yaml when using docker-compose.lms.yml.
 
 JWT_AUTH:
   JWT_SECRET_KEY: "lms-secret"

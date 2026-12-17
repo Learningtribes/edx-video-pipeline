@@ -60,15 +60,21 @@ class Hotstore(object):
             return self.auth_dict['veda_s3_hotstore_bucket']
         return self.auth_dict['edx_s3_endpoint_bucket']
 
+    def _hotstore_key(self):
+        extension = getattr(self.video_proto, 'file_extension', None) or ''
+        if not extension:
+            _, extension = os.path.splitext(self.upload_filepath)
+            extension = extension.lstrip('.')
+        if extension:
+            return '{}.{}'.format(self.video_proto.veda_id, extension)
+        return self.video_proto.veda_id
+
     def _upload_to_s3(self):
         """
         Upload with boto3 TransferManager (auto single-/multipart).
         """
         bucket = self._target_bucket()
-        key = '.'.join((
-            self.video_proto.veda_id,
-            self.upload_filepath.split('.')[-1]
-        ))
+        key = self._hotstore_key()
         try:
             client = s3_client()
             upload_file(
