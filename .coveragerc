@@ -5,7 +5,6 @@ source =
     VEDA
     VEDA_OS01
     control
-    frontend
     pavelib
 # do not calculate coverage for these for now
 #    youtube_callback
@@ -13,7 +12,6 @@ source =
 
 omit =
     templates/*
-    frontend/tests/*
     dependencies/*
     control/tests/*
     VEDA/settings/*

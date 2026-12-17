@@ -139,8 +139,8 @@ Open:
 
 `veda-web` runs `seed_local.py` after `migrate` (set `VEDA_SEED_LOCAL=0` to skip). A new database
 has no encode profiles, so without it ingest finds nothing to encode and marks every video
-`Complete`. It does what production's `veda_web_frontend` role does — `loaddata encodes` and
-`create_oauth_client` for the encode worker's REST client — and then switches the `hls` profile
+`Complete`. It mirrors production seeding — `loaddata encodes` and `create_oauth_client` for the
+encode worker's REST client — and then switches the `hls` profile
 off (plan D-G). It is idempotent.
 
 ## Contract checks (plan step 8a)

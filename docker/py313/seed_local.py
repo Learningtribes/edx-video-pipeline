@@ -1,6 +1,6 @@
 """Seed the rows an empty VEDA database needs before any video can be encoded.
 
-Production gets these from the veda_web_frontend role (`loaddata encodes`, `create_oauth_client`);
+Production Ansible used to seed these via `loaddata encodes` and `create_oauth_client` on veda-web;
 a new environment starts empty, so the local stack runs the same two steps. Idempotent.
 
 The `hls` profile is switched off afterwards: it has never produced output in production and the

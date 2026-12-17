@@ -11,7 +11,7 @@ import pytest
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-@pytest.mark.parametrize('module', ['control.control_env', 'frontend.frontend_env'])
+@pytest.mark.parametrize('module', ['control.control_env'])
 def test_env_modules_import_in_a_fresh_interpreter(module):
     """They used to read `django.apps` off a bare `import django`, which Django 5 does not provide."""
     result = subprocess.run(

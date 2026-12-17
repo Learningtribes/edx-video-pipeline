@@ -9,6 +9,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, re_path as url
+from django.views.generic import RedirectView
 from django.views.static import serve
 from rest_framework import routers
 
@@ -24,8 +25,7 @@ router.register(r'urls', views.URLViewSet)
 urlpatterns = [
     url(r'^admin/', admin.site.urls),
     url(r'^static/(?P<path>.*)$', serve, {'document_root': settings.STATIC_ROOT}),
-    # Front End
-    url(r'^', include('frontend.urls')),
+    url(r'^$', RedirectView.as_view(url='/heartbeat/', permanent=False)),
     # API
     url(r'^login/', views.user_login),
     url(r'^accounts/login/$', auth_views.LoginView.as_view()),

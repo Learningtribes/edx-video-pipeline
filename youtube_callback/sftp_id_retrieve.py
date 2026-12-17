@@ -22,7 +22,7 @@ utc = timezone.utc
 
 from control.veda_utils import Metadata, VideoProto
 from control.veda_val import VALAPICall
-from frontend.abvid_reporting import report_status
+from VEDA_OS01.abvid_reporting import report_status
 from VEDA_OS01.models import URL, Encode, Video
 
 project_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
