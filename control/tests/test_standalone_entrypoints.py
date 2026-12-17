@@ -46,15 +46,14 @@ def test_deliver_starts_celery_5_with_an_argument_list():
     assert run.call_args.kwargs.get('shell') is None
 
 
-@pytest.mark.parametrize('name, flag', [('ingest', '-i'), ('youtubecallback', '-y')])
-def test_daemon_launchers_run_loop_with_an_argument_list(name, flag):
+def test_ingest_launcher_run_loop_with_an_argument_list():
     """os.system with a joined string was the pre-existing form; the loop must start without a shell."""
-    module = _load_bin(name)
-    cli = module.IngestCli() if name == 'ingest' else module.YoutubeCallbackCli()
+    module = _load_bin('ingest')
+    cli = module.IngestCli()
     cli.course_id = None  # set by argument parsing in the real entry point
 
     with mock.patch.object(module.subprocess, 'run') as run, mock.patch.object(module, 'EmailAlert'):
         cli.run()
 
-    assert run.call_args.args[0] == [sys.executable, os.path.join(REPO_ROOT, 'bin', 'loop.py'), flag]
+    assert run.call_args.args[0] == [sys.executable, os.path.join(REPO_ROOT, 'bin', 'loop.py'), '-i']
     assert run.call_args.kwargs.get('shell') is None

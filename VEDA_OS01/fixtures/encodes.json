@@ -111,7 +111,7 @@
         "fields": {
             "encode_destination": 3,
             "encode_name": "Youtube - Primary",
-            "profile_active": true,
+            "profile_active": false,
             "encode_suffix": "100",
             "encode_filetype": "mp4",
             "encode_bitdepth": "18",
@@ -125,7 +125,7 @@
         "fields": {
             "encode_destination": 2,
             "encode_name": "Youtube - Review",
-            "profile_active": true,
+            "profile_active": false,
             "encode_suffix": "RVW",
             "encode_filetype": "mp4",
             "encode_bitdepth": "18",

@@ -23,10 +23,6 @@ except ImportError:
     from veda_hotstore import Hotstore
 from VEDA_OS01.models import TranscriptStatus
 try:
-    from control.veda_utils import Report
-except ImportError:
-    from veda_utils import Report
-try:
     from control.veda_val import VALAPICall
 except ImportError:
     from veda_val import VALAPICall
@@ -104,7 +100,6 @@ class VedaIngest(object):
             video_id=self.video_proto.veda_id
         ))
         if self.video_proto.valid is False:
-            self.abvid_report()
             self.complete = True
             if self.archived is True:
                 os.remove(self.full_filename)
@@ -358,21 +353,6 @@ class VedaIngest(object):
             platform_course_url=""  # Empty record for initial status update
         )
         val_call.call()
-
-    def abvid_report(self):
-        if self.video_proto.abvid_serial is None:
-            return None
-
-        email_report = Report(
-            status="File Corrupt on Ingest",
-            upload_serial=self.video_proto.abvid_serial,
-            youtube_id=''
-        )
-        email_report.upload_status()
-        LOGGER.info('[INGEST] {video_id} : About video reported'.format(
-            video_id=self.video_proto.veda_id
-        ))
-        self.complete = True
 
     def rename(self):
         """

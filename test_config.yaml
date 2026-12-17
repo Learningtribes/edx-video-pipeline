@@ -35,8 +35,6 @@ encode_dict:
   - audio_mp3
   - desktop_mp4
   - hls
-  yt_proc:
-  - youtube
 val_profile_dict:
   mobile_low:
   - mobile_low
@@ -50,8 +48,6 @@ val_profile_dict:
   - mobile_high
   audio_mp3:
   - audio_mp3
-  youtube:
-  - youtube
   review: null
   hls:
   - hls

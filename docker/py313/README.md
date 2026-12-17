@@ -177,7 +177,7 @@ here so the local layout matches production rather than inventing a different on
 
 `encode_dict` and `val_profile_dict` are also left to `static_config.yaml`. `get_config` replaces
 whole keys from the instance file, so a shortened local copy would hide profiles such as
-`override` / `audio_mp3` / `youtube` / `review` and diverge from an instance that does not override
+`override` / `audio_mp3` / `hls` and diverge from an instance that does not override
 those maps.
 
 `val_video_images_url` must be the edxval update route ending in

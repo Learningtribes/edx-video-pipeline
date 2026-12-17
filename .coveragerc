@@ -7,7 +7,6 @@ source =
     control
     pavelib
 # do not calculate coverage for these for now
-#    youtube_callback
 #    scripts
 
 omit =

@@ -18,7 +18,6 @@ from django.urls import reverse
 from control.control_env import *  # noqa: F401,F403
 from control.s3_utils import S3Error, delete_key, download_file, s3_client, upload_file
 from control.veda_deliver_cielo import Cielo24Transcript
-from control.veda_deliver_youtube import DeliverYoutube
 from control.veda_utils import Metadata, Output, VideoProto
 from control.veda_val import VALAPICall
 from control.veda_video_validation import Validation
@@ -72,34 +71,14 @@ class VedaDelivery(object):
 
             self._INFORM_INTAKE()
 
-            if self._VALIDATE() is False and \
-                    self.encode_profile != 'youtube' and self.encode_profile != 'review':
+            if self._VALIDATE() is False:
                 self._CLEANUP()
                 return None
 
             self._DETERMINE_ROUTE()
 
         if self._VALIDATE_URL() is False and self.encode_profile != 'hls':
-            # For youtube URLs (not able to validate right away)
             return
-
-        """
-        if present, set cloudfront distribution
-        example endpoint:
-            https://d2f1egay8yehza.cloudfront.net/V004300_MB1.mp4
-
-        """
-        if self.encode_profile == 'youtube':
-            self._CLEANUP()
-            # We only want to generate transcripts when all the encodings(except for YT and Review) are done.
-            if utils.is_video_ready(self.video_query.edx_id, ignore_encodes=['review', 'youtube']):
-                self.start_transcription()
-            return None
-
-        if self.encode_profile == 'review':
-            # No need to start transcription here separately as the `self.encode_profile == 'youtube'`
-            # will take care for this encode profile as well.
-            return None
 
         if not 'LOCAL_STORAGE' in self.auth_dict.keys():
             if self.auth_dict['edx_cloudfront_prefix'] is not None:
@@ -143,8 +122,7 @@ class VedaDelivery(object):
         self._UPDATE_DATA()
         self._CLEANUP()
         LOGGER.info('[DELIVERY] {video_id} : complete'.format(video_id=self.veda_id))
-        # We only want to generate transcripts when all the encodings(except for YT and Review) are done.
-        if utils.is_video_ready(self.video_query.edx_id, ignore_encodes=['review', 'youtube']):
+        if utils.is_video_ready(self.video_query.edx_id):
             self.start_transcription()
 
     def start_transcription(self):
@@ -312,9 +290,6 @@ class VedaDelivery(object):
             video_trans_status=self.status
         )
 
-        if self.encode_profile == 'review':
-            return None
-
         if self.status == 'Complete':
             self.val_status = 'file_complete'
         else:
@@ -330,11 +305,6 @@ class VedaDelivery(object):
         VAC.call()
 
     def _VALIDATE_URL(self):
-        """
-        Protect against youtube, which does not supply
-        a valid endpoint URl right away, and is covered in
-        another method...we'll return 'None' for that
-        """
         if self.endpoint_url is None:
             return False
 
@@ -382,11 +352,14 @@ class VedaDelivery(object):
                 delivered = self.AWS_UPLOAD()
             return delivered
 
-        elif self.encode_query.encode_destination.destination_nick == 'YT1':
-            self.YOUTUBE_SFTP()
-
-        elif self.encode_query.encode_destination.destination_nick == 'YTR':
-            self.YOUTUBE_SFTP(review=True)
+        elif self.encode_query.encode_destination.destination_nick in ('YT1', 'YTR'):
+            LOGGER.error(
+                '[DELIVERY] {id} : YouTube delivery removed; destination={nick}'.format(
+                    id=self.video_proto.veda_id,
+                    nick=self.encode_query.encode_destination.destination_nick,
+                )
+            )
+            return False
 
         else:
             """
@@ -542,16 +515,3 @@ class VedaDelivery(object):
                 self.video_query.studio_id,
             )
 
-    def YOUTUBE_SFTP(self, review=False):
-        if self.video_query.inst_class.yt_proc is False:
-            if self.video_query.inst_class.review_proc is False:
-                LOGGER.error(
-                    '[DELIVERY] {id} : Youtube called, youtube processing off'.format(id=self.video_proto.veda_id)
-                )
-                return
-
-        DY = DeliverYoutube(
-            veda_id=self.video_query.edx_id,
-            encode_profile=self.encode_profile
-        )
-        DY.upload()

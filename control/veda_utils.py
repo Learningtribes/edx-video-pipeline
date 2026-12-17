@@ -102,98 +102,6 @@ class Output(object):
         sys.stdout.flush()
 
 
-class Report(object):
-
-    def __init__(self, **kwargs):
-        self.auth_dict = get_config()
-        self.status = kwargs.get('status', None)
-        self.upload_serial = kwargs.get('upload_serial', None)
-        self.youtube_id = kwargs.get('youtube_id', None)
-
-    def upload_status(self):
-        if self.upload_serial is None:
-            return None
-        if self.auth_dict is None:
-            return None
-
-        v1 = VedaUpload.objects.filter(
-            video_serial=self.upload_serial
-        )
-        if len(v1) == 0:
-            return None
-
-        if len(self.youtube_id) > 0:
-            email_status = ''
-
-        if 'Duplicate' in self.status or 'Corrupt' in self.status:
-            if v1[0].final_report is True:
-                return None
-
-            else:
-                email_status = 'There has been a failure for the following reason : '
-                email_status += self.status
-                final_success = 'FAILED'
-                self.youtube_id = ''
-
-                VedaUpload.objects.filter(
-                    pk=v1[0].pk
-                ).update(
-                    file_complete=False,
-                    final_report=True,
-                    file_valid=False
-                )
-
-        elif 'Complete' in self.status:
-            """
-            If completed, this will only go past once,
-            as the URL will be added only once
-            """
-            email_status = 'This file is complete.'
-            final_success = 'SUCCESS'
-            VedaUpload.objects.filter(
-                pk=v1[0].pk
-            ).update(
-                file_complete=True,
-                final_report=True,
-                file_valid=True,
-                youtube_id=self.youtube_id
-            )
-
-        email_subject = 'VEDA / edX About Video Status Update : '
-        email_subject += final_success
-
-        email_body = (
-            'This is an auto generated message:\n\n'
-            'An edX partner uploaded a new about video:\n\n'
-            'STATUS : ' + email_status + '\n\n'
-        )
-        if len(self.youtube_id) > 0:
-            email_body += 'Youtube URL : https://www.youtube.com/watch?v=' + self.youtube_id + '\n\n'
-
-        email_body += (
-            'Filename : ' + v1[0].upload_filename + '\n'
-            'Upload Date : ' + str(v1[0].upload_date) + '(UTC)\n'
-            'Course Title (optional) : ' + v1[0].client_information + '\n'
-            'edX Studio Course URL : ' + v1[0].edx_studio_url + '\n\n'
-            'Please do not reply to this email.\n\n <<EOM'
-        )
-        try:
-            client = boto3.client('ses', region_name='us-east-1')
-        except NoCredentialsError:
-            return
-
-        client.send_email(
-            Source=self.auth_dict['veda_noreply_email'],
-            Destination={
-                'ToAddresses': [v1[0].status_email, self.auth_dict['admin_email']],
-            },
-            Message={
-                'Subject': {'Data': email_subject},
-                'Body': {'Text': {'Data': email_body}},
-            },
-        )
-
-
 class VideoProto(object):
     """
     Video object abstraction,
@@ -307,6 +215,8 @@ class Metadata(object):
                 encode_list.remove('audio_mp3')
             if 'review' in encode_list:
                 encode_list.remove('review')
+            if 'youtube' in encode_list:
+                encode_list.remove('youtube')
 
         if encode_list is None or len(encode_list) == 0:
             self.val_status = 'file_complete'

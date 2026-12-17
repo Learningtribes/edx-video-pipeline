@@ -30,7 +30,6 @@ from VEDA_OS01.models import Video
 from VEDA_OS01.models import Destination
 from VEDA_OS01.models import Encode
 from VEDA_OS01.models import URL
-from VEDA_OS01.models import VedaUpload
 from VEDA.utils import get_config
 
 """
