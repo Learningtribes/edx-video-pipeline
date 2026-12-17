@@ -59,7 +59,6 @@ class VideoProto(object):
         self.client_title = kwargs.get('client_title', None)
         self.file_extension = kwargs.get('file_extension', None)
         self.platform_course_url = kwargs.get('platform_course_url', None)
-        self.abvid_serial = kwargs.get('abvid_serial', None)
 
         # Transcription Process related Attributes
         self.process_transcription = kwargs.get('process_transcription', False)
@@ -179,13 +178,6 @@ class VedaIngest(object):
                 self.node_work_directory,
                 self.video_proto.s3_filename
             ))
-        if self.video_proto.abvid_serial:
-            self.full_filename = '/'.join((
-                self.node_work_directory,
-                self.video_proto.client_title
-            ))
-            if len(self.video_proto.file_extension) > 2:
-                self.full_filename += "." + self.video_proto.file_extension
 
         if not self.full_filename:
             self.full_filename = '/'.join((
@@ -245,7 +237,6 @@ class VedaIngest(object):
         v1.video_orig_extension = self.video_proto.file_extension
         v1.studio_id = self.video_proto.s3_filename
         v1.client_title = self.video_proto.client_title
-        v1.abvid_serial = self.video_proto.abvid_serial
 
         if self.video_proto.valid is False:
             """
@@ -339,9 +330,6 @@ class VedaIngest(object):
         ))
 
     def val_insert(self):
-        if self.video_proto.abvid_serial:
-            return None
-
         if self.video_proto.valid is False:
             val_status = 'file_corrupt'
         else:

@@ -113,7 +113,6 @@ class VideoProto(object):
         self.client_title = kwargs.get('client_title', None)
         self.file_extension = kwargs.get('file_extension', None)
         self.platform_course_url = kwargs.get('platform_course_url', None)
-        self.abvid_serial = kwargs.get('abvid_serial', None)
         """
         Determined Attrib
         """
