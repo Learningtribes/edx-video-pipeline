@@ -12,6 +12,7 @@ import responses
 from control.veda_val import VALAPICall
 from VEDA import utils
 from control.veda_file_ingest import VideoProto
+from VEDA_OS01.models import Course, Destination, Encode, URL, Video
 from VEDA_OS01.utils import ValTranscriptStatus
 
 
@@ -127,3 +128,41 @@ class TestVALAPI(TestCase):
         """
         response = self.VAC.should_update_status(encode_list, val_status)
         self.assertEqual(response, expected_response)
+
+    def test_profile_determiner_warns_on_unmapped_deliver_profile(self):
+        """
+        A delivered profile without a val_profile_dict entry is skipped silently
+        today; it must at least log a warning so the gap is observable.
+        """
+        self.VAC.encode_profile = 'desktop_webm'
+        self.assertNotIn('desktop_webm', self.auth_yaml['val_profile_dict'])
+        with self.assertLogs('control.veda_val', level='WARNING') as captured:
+            self.VAC.profile_determiner(val_api_return=[])
+        self.assertIn('desktop_webm', captured.output[0])
+        self.assertEqual(self.VAC.encode_data, [])
+
+    def test_profile_determiner_warns_on_unmapped_url_row(self):
+        """
+        Existing URL rows whose product_spec has no val_profile_dict entry are
+        excluded from the VAL payload; that exclusion must be logged.
+        """
+        course = Course.objects.create(institution='TEST', edx_classid='VALTEST')
+        video = Video.objects.create(inst_class=course, studio_id='test.mp4', edx_id='TESTID')
+        encode = Encode.objects.create(
+            product_spec='desktop_webm',
+            encode_destination=Destination.objects.create(destination_name='test'),
+        )
+        URL.objects.create(
+            videoID=video,
+            encode_profile=encode,
+            encode_url='http://example.com/test_MB1.mp4',
+        )
+
+        # veda_file_ingest.VideoProto hardcodes veda_id=None; the ingest flow
+        # assigns it after cataloguing, so emulate that here.
+        self.VAC.video_proto.veda_id = 'TESTID'
+        self.VAC.encode_profile = None
+        with self.assertLogs('control.veda_val', level='WARNING') as captured:
+            self.VAC.profile_determiner(val_api_return=[])
+        self.assertTrue(any('desktop_webm' in line for line in captured.output))
+        self.assertEqual(self.VAC.encode_data, [])

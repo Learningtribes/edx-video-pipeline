@@ -249,6 +249,11 @@ class VALAPICall(object):
             try:
                 self.auth_dict['val_profile_dict'][self.encode_profile]
             except KeyError:
+                LOGGER.warning(
+                    '[VAL] encode profile %s has no val_profile_dict entry; '
+                    'deliverable will not be registered in VAL',
+                    self.encode_profile
+                )
                 return
         if self.endpoint_url:
             for p in self.auth_dict['val_profile_dict'][self.encode_profile]:
@@ -279,6 +284,11 @@ class VALAPICall(object):
                     try:
                         self.auth_dict['val_profile_dict'][final.encode_profile.product_spec]
                     except KeyError:
+                        LOGGER.warning(
+                            '[VAL] existing URL row for profile %s has no val_profile_dict '
+                            'entry; it is not sent to VAL',
+                            final.encode_profile.product_spec
+                        )
                         continue
                     for p in self.auth_dict['val_profile_dict'][final.encode_profile.product_spec]:
                         test_list.append(dict(
