@@ -2,11 +2,11 @@
 Start Celery Worker
 """
 
-from __future__ import absolute_import
-
 from celery import Celery
 import logging
 import os
+import shlex
+import subprocess
 import sys
 
 from VEDA.utils import get_config
@@ -22,22 +22,26 @@ logging.basicConfig(stream=sys.stdout, level=logging.INFO)
 auth_dict = get_config()
 
 CEL_BROKER = 'amqp://{rabbitmq_user}:{rabbitmq_pass}@{rabbitmq_broker}:5672//{rabbitmq_vhost}'.format(
-    rabbitmq_user=auth_dict['rabbitmq_user'],
-    rabbitmq_pass=auth_dict['rabbitmq_pass'],
-    rabbitmq_broker=auth_dict['rabbitmq_broker'],
-    rabbitmq_vhost=auth_dict['rabbitmq_vhost']
+    rabbitmq_user=auth_dict.setdefault('rabbitmq_user', ''),
+    rabbitmq_pass=auth_dict.setdefault('rabbitmq_pass', ''),
+    rabbitmq_broker=auth_dict.setdefault('rabbitmq_broker', 'localhost'),
+    rabbitmq_vhost=auth_dict.setdefault('rabbitmq_vhost', ''),
 )
 
-app = Celery(auth_dict['celery_app_name'], broker=CEL_BROKER, include=['celeryapp'])
+app = Celery(
+    auth_dict.setdefault('celery_app_name', 'veda'),
+    broker=CEL_BROKER,
+    include=['control.celeryapp'],
+)
 
 app.conf.update(
-    BROKER_CONNECTION_TIMEOUT=60,
-    CELERY_IGNORE_RESULT=True,
-    CELERY_TASK_RESULT_EXPIRES=10,
-    CELERYD_PREFETCH_MULTIPLIER=1,
-    CELERY_ACCEPT_CONTENT=['json'],
-    CELERY_TASK_PUBLISH_RETRY=True,
-    CELERY_TASK_PUBLISH_RETRY_POLICY={
+    broker_connection_timeout=60,
+    task_ignore_result=True,
+    result_expires=10,
+    worker_prefetch_multiplier=1,
+    accept_content=['json'],
+    task_publish_retry=True,
+    task_publish_retry_policy={
         "max_retries": 3,
         "interval_start": 0,
         "interval_step": 1,
@@ -66,12 +70,12 @@ def deliverable_route(veda_id, encode_profile):
 
 @app.task
 def node_test(command):
-    os.system(command)
+    subprocess.run(shlex.split(command), check=False)
 
 
 @app.task(name='legacy_heal')
 def maintainer_healer(command):
-    os.system(command)
+    subprocess.run(shlex.split(command), check=False)
 
 
 if __name__ == '__main__':

@@ -47,19 +47,17 @@ class Validation(object):
         # Test #1
         # Assumes file is in 'work' directory of node.
         # Probe for metadata, ditch on common/found errors
-        ff_command = ' '.join((
-            FFPROBE,
-            "\"" + self.videofile + "\""
-        ))
-
         video_duration = None
 
         if int(os.path.getsize(self.videofile)) == 0:
             LOGGER.info('[VALIDATION] {id} : CORRUPT/File size is zero'.format(id=self.videofile))
             return False
 
-        p = subprocess.Popen(ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True)
-        for line in iter(p.stdout.readline, b''):
+        p = subprocess.Popen(
+            [FFPROBE, self.videofile], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding='utf-8', errors='replace',
+        )
+        for line in p.stdout:
             if "Invalid data found when processing input" in line:
                 LOGGER.info('[VALIDATION] {id} : CORRUPT/Invalid data on input'.format(id=self.videofile))
                 return False

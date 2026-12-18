@@ -9,7 +9,7 @@ from django.test import TestCase
 import responses
 from control.veda_deliver import VedaDelivery
 from control.veda_file_ingest import VideoProto
-from mock import PropertyMock, patch
+from unittest.mock import PropertyMock, patch
 from VEDA.utils import get_config
 from VEDA_OS01.models import URL, Course, Destination, Encode, Video
 
@@ -144,13 +144,35 @@ class VedaDeliverRunTest(TestCase):
 
         self.assertEqual(self.deliver_instance._DETERMINE_STATUS(), 'Complete')
 
+    @responses.activate
     def test_validate_url(self):
         """
         Test URL Validator
         """
         self.assertFalse(self.deliver_instance._VALIDATE_URL())
         self.deliver_instance.endpoint_url = 'https://edx.org'
+        responses.add(responses.HEAD, 'https://edx.org', status=200)
         self.assertTrue(self.deliver_instance._VALIDATE_URL())
+
+    @patch.object(VedaDelivery, '_S3_UPLOAD', return_value=True)
+    def test_aws_upload_uses_configured_endpoint(self, _mock_upload):
+        """
+        The deliverable URL uses `edx_s3_endpoint_url` when configured (local LocalStack),
+        and the public AWS S3 URL otherwise (production).
+        """
+        self.deliver_instance.video_query = self.video
+        self.deliver_instance.encoded_file = 'OVTESTFILE_01.mp4'
+        with patch.dict(self.deliver_instance.auth_dict, {'edx_s3_endpoint_url': 'http://localstack:4566/bucket'}):
+            self.assertTrue(self.deliver_instance.AWS_UPLOAD())
+        self.assertEqual(self.deliver_instance.endpoint_url, 'http://localstack:4566/bucket/OVTESTFILE_01.mp4')
+
+        with patch.dict(self.deliver_instance.auth_dict):
+            self.deliver_instance.auth_dict.pop('edx_s3_endpoint_url', None)
+            self.assertTrue(self.deliver_instance.AWS_UPLOAD())
+        self.assertEqual(
+            self.deliver_instance.endpoint_url,
+            'https://{}.s3.amazonaws.com/OVTESTFILE_01.mp4'.format(CONFIG_DATA['edx_s3_endpoint_bucket'])
+        )
 
     @patch('control.veda_val.VALAPICall._AUTH', PropertyMock(return_value=lambda: CONFIG_DATA))
     @responses.activate

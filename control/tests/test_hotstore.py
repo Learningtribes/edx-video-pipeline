@@ -6,9 +6,9 @@ import os
 import sys
 from django.test import TestCase
 
-from boto.s3.connection import S3Connection
-from mock import PropertyMock, patch
-from moto import mock_s3_deprecated
+import boto3
+from unittest.mock import PropertyMock, patch
+from moto import mock_aws
 from VEDA import utils
 
 from control.veda_file_ingest import VideoProto
@@ -41,10 +41,10 @@ class TestHotstore(TestCase):
             )
 
         # do s3 mocking
-        mock = mock_s3_deprecated()
+        mock = mock_aws()
         mock.start()
-        conn = S3Connection()
-        conn.create_bucket(CONFIG_DATA['veda_s3_hotstore_bucket'])
+        conn = boto3.client('s3')
+        conn.create_bucket(Bucket=CONFIG_DATA['veda_s3_hotstore_bucket'])
         self.addCleanup(mock.stop)
 
     def test_single_upload(self):
@@ -68,3 +68,10 @@ class TestHotstore(TestCase):
 
         self.hotstore.auth_dict['multi_upload_barrier'] = 0
         self.assertTrue(self.hotstore.upload())
+
+    def test_hotstore_key_uses_video_extension_not_path_dots(self):
+        """Working paths without a dotted basename must not become bogus S3 keys."""
+        self.hotstore.video_proto.file_extension = 'mp4'
+        path_without_ext = os.path.join('/edx/var/veda/working', self.hotstore.video_proto.veda_id)
+        self.hotstore.upload_filepath = path_without_ext
+        self.assertEqual(self.hotstore._hotstore_key(), 'XXXXXXXX2014-V00TEST.mp4')

@@ -6,6 +6,7 @@ Command Line Interface
 """
 
 import os
+import subprocess
 import sys
 import argparse
 
@@ -57,12 +58,10 @@ class IngestCli(object):
 
         :return: If fault: Email admin list
         """
-        runcommand = ' '.join((
-            'python',
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loop.py'),
-            '-i'
-        ))
-        os.system(runcommand)
+        subprocess.run(
+            [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loop.py'), '-i'],
+            check=False,
+        )
 
         E1 = EmailAlert(message='Ingest Daemon Crash', subject='Ingest Daemon')
         E1.email()

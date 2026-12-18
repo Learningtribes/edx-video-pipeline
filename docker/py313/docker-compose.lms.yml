@@ -1,0 +1,25 @@
+# Optional override: let the VEDA containers reach a local LMS by its container name.
+#
+# The local LMS only accepts Host headers it lists in ALLOWED_HOSTS (localhost, 127.0.0.1, lms, cms
+# and its own container name), so host.docker.internal gets a bare 400. Sidecars of a py313 run
+# (discovery, XQueue, certificates agent) therefore join the run's Docker network and address the
+# LMS by container name; this file does the same for VEDA. Without it nothing changes.
+#
+#   export VEDA_LMS_NETWORK=<run>-network          # e.g. veda8b-network
+#   export VEDA_LMS_BASE=http://<run>-runtime:18000 # the LMS port inside the container
+#   sed "s#http://host.docker.internal:18000#$VEDA_LMS_BASE#g" instance_config.yaml > instance_config.lms.yaml
+#   docker compose -f docker-compose.yml -f docker-compose.lms.yml up -d
+
+services:
+  veda-web: &lms_client
+    networks: [default, lms]
+    volumes:
+      - ./instance_config.lms.yaml:/edx/etc/veda/instance_config.yaml:ro
+  veda-encode: *lms_client
+  veda-ingest: *lms_client
+  veda-deliver: *lms_client
+
+networks:
+  lms:
+    external: true
+    name: ${VEDA_LMS_NETWORK:?set VEDA_LMS_NETWORK to the LMS run network, e.g. veda8b-network}

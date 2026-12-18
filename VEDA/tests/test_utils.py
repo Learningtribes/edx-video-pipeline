@@ -9,7 +9,7 @@ from unittest import TestCase
 
 import yaml
 from ddt import data, ddt, unpack
-from mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from VEDA import utils
 
@@ -161,15 +161,15 @@ class UtilTests(TestCase):
             utils.DEFAULT_CONFIG_FILE_NAME
         )
         with open(default_yaml_config_file, 'r') as config:
-            config_dict = yaml.load(config)
+            config_dict = yaml.safe_load(config)
 
         # read the default static config file
         with open(utils.STATIC_CONFIG_FILE_PATH, 'r') as config:
-            static_config_dict = yaml.load(config)
+            static_config_dict = yaml.safe_load(config)
 
         self.assertDictEqual(
             instance_config,
-            dict(config_dict, **static_config_dict)
+            dict(static_config_dict, **config_dict)
         )
 
     def test_get_config_with_path(self):
@@ -178,23 +178,23 @@ class UtilTests(TestCase):
         """
         with patch('VEDA.utils.STATIC_CONFIG_FILE_PATH', self.static_file_path):
             instance_config = utils.get_config()
-        self.assertDictEqual(instance_config, dict(TEST_CONFIG, **TEST_STATIC_CONFIG))
+        self.assertDictEqual(instance_config, dict(TEST_STATIC_CONFIG, **TEST_CONFIG))
 
     @data(
         {
             'url': 'http://sandbox.edx.org/do?aaa=11&vvv=234',
             'params_to_scrub': ['aaa'],
-            'expected_url': 'http://sandbox.edx.org/do?vvv=234&aaa=XX'
+            'expected_url': 'http://sandbox.edx.org/do?aaa=XX&vvv=234'
         },
         {
             'url': 'http://sandbox.edx.org/do?aaa=1&vvv=234',
             'params_to_scrub': ['aaa', 'vvv'],
-            'expected_url': 'http://sandbox.edx.org/do?vvv=XXX&aaa=X'
+            'expected_url': 'http://sandbox.edx.org/do?aaa=X&vvv=XXX'
         },
         {
             'url': 'http://sandbox.edx.org/do?aaa=1&vvv=234',
             'params_to_scrub': ['zzzz'],
-            'expected_url': 'http://sandbox.edx.org/do?vvv=234&aaa=1'
+            'expected_url': 'http://sandbox.edx.org/do?aaa=1&vvv=234'
         },
     )
     @unpack

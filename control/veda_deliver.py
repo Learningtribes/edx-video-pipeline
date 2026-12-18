@@ -9,25 +9,22 @@ import logging
 import shutil
 from os.path import expanduser
 
-import boto
-import boto.s3
-from boto.s3.connection import S3Connection
+import os
+import sys
+
 import requests
+from django.urls import reverse
 
-from boto.exception import S3ResponseError, NoAuthHandlerFound
-from boto.s3.key import Key
-from django.core.urlresolvers import reverse
-
-from control_env import *
-from veda_deliver_cielo import Cielo24Transcript
-from veda_deliver_youtube import DeliverYoutube
+from control.control_env import *  # noqa: F401,F403
+from control.s3_utils import S3Error, delete_key, download_file, s3_client, upload_file
+from control.veda_deliver_cielo import Cielo24Transcript
+from control.veda_utils import Metadata, Output, VideoProto
+from control.veda_val import VALAPICall
+from control.veda_video_validation import Validation
+from VEDA.utils import build_url, delete_directory_contents, extract_course_org, get_config
 from VEDA_OS01 import utils
 from VEDA_OS01.models import (TranscriptCredentials, TranscriptProvider,
                               TranscriptStatus)
-from VEDA.utils import build_url, extract_course_org, get_config, delete_directory_contents
-from veda_utils import Metadata, Output, VideoProto
-from veda_val import VALAPICall
-from veda_video_validation import Validation
 
 try:
     from control.veda_deliver_3play import ThreePlayMediaClient
@@ -37,12 +34,6 @@ except ImportError:
 LOGGER = logging.getLogger(__name__)
 # TODO: Remove this temporary logging to stdout
 logging.basicConfig(stream=sys.stdout, level=logging.INFO)
-
-try:
-    boto.config.add_section('Boto')
-except:
-    pass
-boto.config.set('Boto', 'http_socket_timeout', '100')
 
 homedir = expanduser("~")
 
@@ -80,34 +71,14 @@ class VedaDelivery(object):
 
             self._INFORM_INTAKE()
 
-            if self._VALIDATE() is False and \
-                    self.encode_profile != 'youtube' and self.encode_profile != 'review':
+            if self._VALIDATE() is False:
                 self._CLEANUP()
                 return None
 
             self._DETERMINE_ROUTE()
 
         if self._VALIDATE_URL() is False and self.encode_profile != 'hls':
-            # For youtube URLs (not able to validate right away)
             return
-
-        """
-        if present, set cloudfront distribution
-        example endpoint:
-            https://d2f1egay8yehza.cloudfront.net/V004300_MB1.mp4
-
-        """
-        if self.encode_profile == 'youtube':
-            self._CLEANUP()
-            # We only want to generate transcripts when all the encodings(except for YT and Review) are done.
-            if utils.is_video_ready(self.video_query.edx_id, ignore_encodes=['review', 'youtube']):
-                self.start_transcription()
-            return None
-
-        if self.encode_profile == 'review':
-            # No need to start transcription here separately as the `self.encode_profile == 'youtube'`
-            # will take care for this encode profile as well.
-            return None
 
         if not 'LOCAL_STORAGE' in self.auth_dict.keys():
             if self.auth_dict['edx_cloudfront_prefix'] is not None:
@@ -119,6 +90,22 @@ class VedaDelivery(object):
 
         if 'USE_CDN' in self.auth_dict.keys():
             self.endpoint_url = '/'.join((self.auth_dict['CDN_URL'],self.encoded_file))
+
+        # HLS is uploaded by the encode worker; deliver only records the URL. Fill
+        # filesize from the master playlist when the product bytes are not local.
+        # Prefer edx_s3_endpoint_url for the HEAD: edx_cloudfront_prefix is often a
+        # host-only URL (127.0.0.1) that containers cannot reach.
+        if self.encode_profile == 'hls' and self.encoded_file and not getattr(self.video_proto, 'filesize', None):
+            head_base = self.auth_dict.get('edx_s3_endpoint_url') or self.endpoint_url
+            if head_base:
+                try:
+                    head_url = self.endpoint_url if head_base == self.endpoint_url else '/'.join(
+                        (head_base.rstrip('/'), self.encoded_file)
+                    )
+                    head = requests.head(head_url, timeout=10)
+                    self.video_proto.filesize = int(head.headers.get('Content-Length') or 0)
+                except Exception:  # pylint: disable=broad-except
+                    self.video_proto.filesize = 0
 
         u1 = URL(
             videoID=self.video_query,
@@ -135,8 +122,7 @@ class VedaDelivery(object):
         self._UPDATE_DATA()
         self._CLEANUP()
         LOGGER.info('[DELIVERY] {video_id} : complete'.format(video_id=self.veda_id))
-        # We only want to generate transcripts when all the encodings(except for YT and Review) are done.
-        if utils.is_video_ready(self.video_query.edx_id, ignore_encodes=['review', 'youtube']):
+        if utils.is_video_ready(self.video_query.edx_id):
             self.start_transcription()
 
     def start_transcription(self):
@@ -217,22 +203,16 @@ class VedaDelivery(object):
             ))
 
             try:
-                conn = S3Connection()
-                bucket = conn.get_bucket(self.auth_dict['veda_deliverable_bucket'])
-            except NoAuthHandlerFound:
-                LOGGER.error('[DELIVERY] {url} : BOTO/S3 Communication error'.format(url=self.hotstore_url))
+                client = s3_client()
+                download_file(
+                    client,
+                    self.auth_dict['veda_deliverable_bucket'],
+                    self.encoded_file,
+                    os.path.join(self.node_work_directory, self.encoded_file),
+                )
+            except S3Error:
+                LOGGER.error('[DELIVERY] {url} : BOTO/S3 Communication or object error'.format(url=self.hotstore_url))
                 return
-            except S3ResponseError:
-                LOGGER.error('[DELIVERY] {url} : Invalid Storage Bucket'.format(url=self.hotstore_url))
-                return
-            source_key = bucket.get_key(self.encoded_file)
-            if source_key is None:
-                LOGGER.error('[DELIVERY] {url} : S3 Intake Object not found'.format(url=self.hotstore_url))
-                return
-
-            source_key.get_contents_to_filename(
-                os.path.join(self.node_work_directory, self.encoded_file)
-            )
 
         """
         Utilize Metadata method in veda_utils -- can later
@@ -281,15 +261,9 @@ class VedaDelivery(object):
                 self.auth_dict['edx_s3_endpoint_bucket']:
             return
         try:
-            conn = boto.connect_s3()
-        except S3ResponseError:
+            delete_key(s3_client(), self.auth_dict['veda_deliverable_bucket'], self.encoded_file)
+        except S3Error:
             return
-        del_bucket = conn.get_bucket(
-            self.auth_dict['veda_deliverable_bucket']
-        )
-        k = Key(del_bucket)
-        k.key = self.encoded_file
-        k.delete()
 
     def _DETERMINE_STATUS(self):
         """
@@ -316,9 +290,6 @@ class VedaDelivery(object):
             video_trans_status=self.status
         )
 
-        if self.encode_profile == 'review':
-            return None
-
         if self.status == 'Complete':
             self.val_status = 'file_complete'
         else:
@@ -334,11 +305,6 @@ class VedaDelivery(object):
         VAC.call()
 
     def _VALIDATE_URL(self):
-        """
-        Protect against youtube, which does not supply
-        a valid endpoint URl right away, and is covered in
-        another method...we'll return 'None' for that
-        """
         if self.endpoint_url is None:
             return False
 
@@ -386,11 +352,14 @@ class VedaDelivery(object):
                 delivered = self.AWS_UPLOAD()
             return delivered
 
-        elif self.encode_query.encode_destination.destination_nick == 'YT1':
-            self.YOUTUBE_SFTP()
-
-        elif self.encode_query.encode_destination.destination_nick == 'YTR':
-            self.YOUTUBE_SFTP(review=True)
+        elif self.encode_query.encode_destination.destination_nick in ('YT1', 'YTR'):
+            LOGGER.error(
+                '[DELIVERY] {id} : YouTube delivery removed; destination={nick}'.format(
+                    id=self.video_proto.veda_id,
+                    nick=self.encode_query.encode_destination.destination_nick,
+                )
+            )
+            return False
 
         else:
             """
@@ -409,126 +378,35 @@ class VedaDelivery(object):
         if not self.video_query.inst_class.s3_proc:
             return False
 
-        if self.video_proto.filesize < self.auth_dict['multi_upload_barrier']:
-            """
-            Upload single part
-            """
-            if self._BOTO_SINGLEPART() is False:
-                return False
+        if self._S3_UPLOAD() is False:
+            return False
 
-        else:
-            """
-            Upload multipart
-            """
-            if self._BOTO_MULTIPART() is False:
-                return False
-
-        self.endpoint_url = '/'.join((
-            'https://{}.s3.amazonaws.com'.format(self.auth_dict['edx_s3_endpoint_bucket']),
-            self.encoded_file
-        ))
+        # edx_s3_endpoint_url lets a non-AWS S3 (LocalStack) serve the deliverable URL it validates
+        endpoint_base = self.auth_dict.get('edx_s3_endpoint_url') or \
+            'https://{}.s3.amazonaws.com'.format(self.auth_dict['edx_s3_endpoint_bucket'])
+        self.endpoint_url = '/'.join((endpoint_base, self.encoded_file))
         return True
 
-    def _BOTO_SINGLEPART(self):
+    def _S3_UPLOAD(self):
         """
-        Upload single part (under threshold in node_config)
-        node_config MULTI_UPLOAD_BARRIER
-        """
-        try:
-            conn = boto.connect_s3()
-        except S3ResponseError:
-            LOGGER.error('[DELIVERY] s3 Connection Error')
-            return False
-        delv_bucket = conn.get_bucket(
-            self.auth_dict['edx_s3_endpoint_bucket']
-        )
-        upload_key = Key(delv_bucket)
-        upload_key.key = os.path.basename(os.path.join(
-            self.node_work_directory,
-            self.encoded_file
-        ))
-        headers = {"Content-Disposition": "attachment"}
-        upload_key.set_contents_from_filename(
-            os.path.join(
-                self.node_work_directory,
-                self.encoded_file
-            ),
-            headers=headers,
-            replace=True
-        )
-        upload_key.set_acl('public-read')
-        return True
-
-    def _BOTO_MULTIPART(self):
-        """
-        Split file into chunks, upload chunks
-
-        NOTE: this should never happen, as your files should be much
-        smaller than this, but one never knows
-        """
-        path_to_multipart = self.node_work_directory
-        filename = os.path.basename(self.encoded_file)
-
-        if not os.path.exists(
-            os.path.join(path_to_multipart, filename.split('.')[0])
-        ):
-            os.mkdir(os.path.join(path_to_multipart, filename.split('.')[0]))
-
-        os.chdir(os.path.join(path_to_multipart, filename.split('.')[0]))
-        """
-        Split File into chunks
-        """
-        split_command = 'split -b5m -a5'  # 5 part names of 5mb
-        sys.stdout.write('%s : %s\n' % (filename, 'Generating Multipart'))
-        os.system(' '.join((split_command, self.deliverable)))
-        sys.stdout.flush()
-
-        """
-        Connect to s3
+        Upload deliverable to the endpoint bucket (auto multipart via boto3).
         """
         try:
-            c = boto.connect_s3()
-        except S3ResponseError:
-            LOGGER.error('[DELIVERY] s3 Connection Error')
-            return False
-        b = c.lookup(self.auth_dict['edx_s3_endpoint_bucket'])
-        if b is None:
-            LOGGER.error('[DELIVERY] s3 Connection Error')
-            return False
-
-        """
-        Upload and stitch parts
-        """
-        mp = b.initiate_multipart_upload(filename)
-        headers = {
-            "Content-Disposition": "attachment"
-        }
-        x = 1
-        for file in sorted(
-            os.listdir(
-                os.path.join(
-                    path_to_multipart,
-                    filename.split('.')[0]
-                )
+            client = s3_client()
+            upload_file(
+                client,
+                os.path.join(self.node_work_directory, self.encoded_file),
+                self.auth_dict['edx_s3_endpoint_bucket'],
+                os.path.basename(self.encoded_file),
+                acl='public-read',
+                content_disposition='attachment',
+                multipart_threshold=self.auth_dict['multi_upload_barrier'],
+                multipart_chunksize=5 * 1024 * 1024,
             )
-        ):
-            sys.stdout.write('%s : %s\r' % (file, 'uploading part'))
-            fp = open(file, 'rb')
-            mp.upload_part_from_file(fp, x, headers=headers)
-            fp.close()
-            sys.stdout.flush()
-            x += 1
-
-        sys.stdout.write('\n')
-        mp.complete_upload()
-        mp.set_acl('public-read')
-
-        """
-        Clean up multipart
-        """
-        shutil.rmtree(os.path.join(path_to_multipart, filename.split('.')[0]))
-        os.chdir(homedir)
-        return True
+            return True
+        except S3Error:
+            LOGGER.error('[DELIVERY] s3 Connection/upload Error')
+            return False
 
     def cielo24_transcription_flow(self, encoded_file):
         """
@@ -637,16 +515,3 @@ class VedaDelivery(object):
                 self.video_query.studio_id,
             )
 
-    def YOUTUBE_SFTP(self, review=False):
-        if self.video_query.inst_class.yt_proc is False:
-            if self.video_query.inst_class.review_proc is False:
-                LOGGER.error(
-                    '[DELIVERY] {id} : Youtube called, youtube processing off'.format(id=self.video_proto.veda_id)
-                )
-                return
-
-        DY = DeliverYoutube(
-            veda_id=self.video_query.edx_id,
-            encode_profile=self.encode_profile
-        )
-        DY.upload()

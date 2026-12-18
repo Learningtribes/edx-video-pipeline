@@ -3,7 +3,6 @@ Test settings
 
 """
 from VEDA.settings.base import *
-from VEDA.settings.utils import get_logger_config
 
 DATABASES = {
     'default': {
@@ -14,4 +13,17 @@ DATABASES = {
 
 FERNET_KEYS = ['test-ferent-key']
 
-LOGGING = get_logger_config(debug=False, dev_env=True, local_loglevel='DEBUG')
+# Console-only logging so local/CI hosts without /var/tmp write access still boot.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+}

@@ -13,8 +13,6 @@ PACKAGES = [
     'VEDA',
     'VEDA_OS01',
     'control',
-    'frontend',
-    'youtube_callback',
     'scripts',
     'bin',
     'pavelib',

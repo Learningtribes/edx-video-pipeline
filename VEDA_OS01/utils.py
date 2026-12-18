@@ -76,7 +76,7 @@ def get_incomplete_encodes(edx_id):
     # Pick the encodes map from the settings.
     encodes_map = get_config().get('encode_dict', {})
     # Active encodes according to course instance.
-    for attr, encodes in encodes_map.iteritems():
+    for attr, encodes in encodes_map.items():
         if getattr(course, attr, False):
             encode_list += [encode.strip() for encode in encodes]
 

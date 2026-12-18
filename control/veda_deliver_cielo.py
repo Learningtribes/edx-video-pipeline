@@ -1,7 +1,6 @@
 """
 Cielo24 Integration
 """
-import ast
 import logging
 import json
 
@@ -149,7 +148,7 @@ class Cielo24Transcript(object):
                 )
             )
 
-        task_id = ast.literal_eval(response.text)['TaskId']
+        task_id = response.json()['TaskId']
         LOGGER.info(
             '[CIELO24] Perform transcript request successful for video=%s with job_id=%s and task_id=%s',
             self.video.studio_id,
@@ -187,7 +186,7 @@ class Cielo24Transcript(object):
                 )
             )
 
-        task_id = ast.literal_eval(response.text)['TaskId']
+        task_id = response.json()['TaskId']
         LOGGER.info(
             '[CIELO24] Media url created for video=%s with job_id=%s and task_id=%s',
             self.video.studio_id,
@@ -222,7 +221,7 @@ class Cielo24Transcript(object):
                 )
             )
 
-        job_id = ast.literal_eval(response.text)['JobId']
+        job_id = response.json()['JobId']
         LOGGER.info(
             '[CIELO24] New job created for video=%s with job_id=%s',
             self.video.studio_id,

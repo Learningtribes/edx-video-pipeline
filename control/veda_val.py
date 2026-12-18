@@ -3,12 +3,12 @@ Send data to VAL, either Video ID data or endpoint URLs
 
 """
 
-import logging
-import requests
-import ast
 import json
+import logging
 
-from control_env import *
+import requests
+
+from control.control_env import *  # noqa: F401,F403
 from control.veda_utils import Output, VideoProto
 
 from VEDA_OS01.utils import ValTranscriptStatus
@@ -91,6 +91,7 @@ class VALAPICall(object):
             'client_secret': self.auth_dict['val_secret_key'],
             'username': self.auth_dict['val_username'],
             'password': self.auth_dict['val_password'],
+            'token_type': 'jwt',
         }
         r = requests.post(self.auth_dict['val_token_url'], data=payload, timeout=self.auth_dict['global_timeout'])
 
@@ -98,9 +99,10 @@ class VALAPICall(object):
             LOGGER.error('[API] : VAL Token generation')
             return
 
-        self.val_token = ast.literal_eval(r.text)['access_token']
+        self.val_token = r.json()['access_token']
+        # edxval authenticates with JwtAuthentication, which reads only the `JWT` prefix.
         self.headers = {
-            'Authorization': 'Bearer ' + self.val_token,
+            'Authorization': 'JWT ' + self.val_token,
             'content-type': 'application/json'
         }
 
@@ -119,6 +121,15 @@ class VALAPICall(object):
         self.video_proto.duration = self.video_object.video_orig_duration
 
         self.send_val_data()
+
+    @staticmethod
+    def _unique_course_entries(course_ids):
+        """
+        VAL rejects duplicate course rows (HTTP 500 on the edxval unique constraint),
+        so each stripped, non-blank course id is sent once, in first-seen order.
+        """
+        unique_ids = dict.fromkeys(course_id.strip() for course_id in course_ids if course_id.strip())
+        return [{course_id: None} for course_id in unique_ids]
 
     def send_val_data(self):
         """
@@ -183,21 +194,16 @@ class VALAPICall(object):
         """
         Sort out courses
         """
-        val_courses = []
+        course_ids = []
         if self.val_status != 'invalid_token':
-            for f in self.video_object.inst_class.local_storedir.split(','):
-                if f.strip() not in val_courses and len(f.strip()) > 0:
-                    val_courses.append({f.strip(): None})
-
-        for g in self.video_proto.platform_course_url:
-            if g.strip() not in val_courses:
-                val_courses.append({g.strip(): None})
+            course_ids.extend(self.video_object.inst_class.local_storedir.split(','))
+        course_ids.extend(self.video_proto.platform_course_url)
 
         self.val_data = {
             'client_video_id': self.video_proto.client_title,
             'duration': self.video_proto.duration,
             'edx_video_id': self.video_proto.val_id,
-            'courses': val_courses
+            'courses': self._unique_course_entries(course_ids)
         }
 
         r1 = requests.get(
@@ -217,15 +223,16 @@ class VALAPICall(object):
             self.send_404()
 
         elif r1.status_code == 200:
-            val_api_return = ast.literal_eval(r1.text.replace('null', 'None'))
+            val_api_return = r1.json()
             self.send_200(val_api_return)
 
         """
         Update Status
         """
         LOGGER.info('[INGEST] send_val_data : video ID : %s', self.video_proto.veda_id)
+        # Django 5 rejects multi-row querysets in exact FK lookups; use __in.
         url_query = URL.objects.filter(
-            videoID=Video.objects.filter(
+            videoID__in=Video.objects.filter(
                 edx_id=self.video_proto.veda_id
             )
         )
@@ -242,6 +249,11 @@ class VALAPICall(object):
             try:
                 self.auth_dict['val_profile_dict'][self.encode_profile]
             except KeyError:
+                LOGGER.warning(
+                    '[VAL] encode profile %s has no val_profile_dict entry; '
+                    'deliverable will not be registered in VAL',
+                    self.encode_profile
+                )
                 return
         if self.endpoint_url:
             for p in self.auth_dict['val_profile_dict'][self.encode_profile]:
@@ -272,6 +284,11 @@ class VALAPICall(object):
                     try:
                         self.auth_dict['val_profile_dict'][final.encode_profile.product_spec]
                     except KeyError:
+                        LOGGER.warning(
+                            '[VAL] existing URL row for profile %s has no val_profile_dict '
+                            'entry; it is not sent to VAL',
+                            final.encode_profile.product_spec
+                        )
                         continue
                     for p in self.auth_dict['val_profile_dict'][final.encode_profile.product_spec]:
                         test_list.append(dict(

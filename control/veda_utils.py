@@ -2,13 +2,18 @@
 Quick and dirty output handling
 
 """
-import boto.ses
 import datetime
+import logging
 import subprocess
 
-from control.control_env import *
+import boto3
+from botocore.exceptions import ClientError, NoCredentialsError
+
+from control.control_env import *  # noqa: F401,F403
 from control.veda_encode import VedaEncode
 from VEDA.utils import get_config
+
+LOGGER = logging.getLogger(__name__)
 
 
 class EmailAlert(object):
@@ -28,16 +33,21 @@ class EmailAlert(object):
         email_body = 'There has been a fault:'
         email_body += self.message
         try:
-            conn = boto.ses.connect_to_region('us-east-1')
-        except boto.exception.NoAuthHandlerFound:
+            client = boto3.client('ses', region_name='us-east-1')
+        except NoCredentialsError:
             return
 
-        conn.send_email(
-            self.auth_dict['veda_noreply_email'],
-            email_subject,
-            email_body,
-            [self.auth_dict['admin_email']]
-        )
+        try:
+            client.send_email(
+                Source=self.auth_dict['veda_noreply_email'],
+                Destination={'ToAddresses': [self.auth_dict['admin_email']]},
+                Message={
+                    'Subject': {'Data': email_subject},
+                    'Body': {'Text': {'Data': email_body}},
+                },
+            )
+        except ClientError:
+            LOGGER.warning('SES alert not sent (local/dev): %s', email_subject)
 
 
 class Output(object):
@@ -92,94 +102,6 @@ class Output(object):
         sys.stdout.flush()
 
 
-class Report(object):
-
-    def __init__(self, **kwargs):
-        self.auth_dict = get_config()
-        self.status = kwargs.get('status', None)
-        self.upload_serial = kwargs.get('upload_serial', None)
-        self.youtube_id = kwargs.get('youtube_id', None)
-
-    def upload_status(self):
-        if self.upload_serial is None:
-            return None
-        if self.auth_dict is None:
-            return None
-
-        v1 = VedaUpload.objects.filter(
-            video_serial=self.upload_serial
-        )
-        if len(v1) == 0:
-            return None
-
-        if len(self.youtube_id) > 0:
-            email_status = ''
-
-        if 'Duplicate' in self.status or 'Corrupt' in self.status:
-            if v1[0].final_report is True:
-                return None
-
-            else:
-                email_status = 'There has been a failure for the following reason : '
-                email_status += self.status
-                final_success = 'FAILED'
-                self.youtube_id = ''
-
-                VedaUpload.objects.filter(
-                    pk=v1[0].pk
-                ).update(
-                    file_complete=False,
-                    final_report=True,
-                    file_valid=False
-                )
-
-        elif 'Complete' in self.status:
-            """
-            If completed, this will only go past once,
-            as the URL will be added only once
-            """
-            email_status = 'This file is complete.'
-            final_success = 'SUCCESS'
-            VedaUpload.objects.filter(
-                pk=v1[0].pk
-            ).update(
-                file_complete=True,
-                final_report=True,
-                file_valid=True,
-                youtube_id=self.youtube_id
-            )
-
-        email_subject = 'VEDA / edX About Video Status Update : '
-        email_subject += final_success
-
-        email_body = (
-            'This is an auto generated message:\n\n'
-            'An edX partner uploaded a new about video:\n\n'
-            'STATUS : ' + email_status + '\n\n'
-        )
-        if len(self.youtube_id) > 0:
-            email_body += 'Youtube URL : https://www.youtube.com/watch?v=' + self.youtube_id + '\n\n'
-
-        email_body += (
-            'Filename : ' + v1[0].upload_filename + '\n'
-            'Upload Date : ' + str(v1[0].upload_date) + '(UTC)\n'
-            'Course Title (optional) : ' + v1[0].client_information + '\n'
-            'edX Studio Course URL : ' + v1[0].edx_studio_url + '\n\n'
-            'Please do not reply to this email.\n\n <<EOM'
-        )
-        try:
-            conn = boto.ses.connect_to_region('us-east-1')
-        except boto.exception.NoAuthHandlerFound:
-            return
-
-        conn.send_email(
-            self.auth_dict['veda_noreply_email'],
-            email_subject,
-            email_body,
-            [v1[0].status_email, self.auth_dict['admin_email']]
-        )
-
-
 class VideoProto(object):
     """
     Video object abstraction,
@@ -191,7 +113,6 @@ class VideoProto(object):
         self.client_title = kwargs.get('client_title', None)
         self.file_extension = kwargs.get('file_extension', None)
         self.platform_course_url = kwargs.get('platform_course_url', None)
-        self.abvid_serial = kwargs.get('abvid_serial', None)
         """
         Determined Attrib
         """
@@ -234,13 +155,12 @@ class Metadata(object):
         """
         self.video_proto.filesize = os.stat(self.full_filename).st_size
 
-        ff_command = ' '.join((
-            FFPROBE,
-            "\'" + self.full_filename + "\'"
-        ))
-        p = subprocess.Popen(ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True)
+        p = subprocess.Popen(
+            [FFPROBE, self.full_filename], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding='utf-8', errors='replace',
+        )
 
-        for line in iter(p.stdout.readline, b''):
+        for line in p.stdout:
             if "Duration: " in line:
                 self.video_proto.duration = line.split(',')[0].split(' ')[-1]
                 try:
@@ -294,6 +214,8 @@ class Metadata(object):
                 encode_list.remove('audio_mp3')
             if 'review' in encode_list:
                 encode_list.remove('review')
+            if 'youtube' in encode_list:
+                encode_list.remove('youtube')
 
         if encode_list is None or len(encode_list) == 0:
             self.val_status = 'file_complete'

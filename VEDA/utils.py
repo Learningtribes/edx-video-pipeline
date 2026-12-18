@@ -4,8 +4,7 @@ Common utils.
 import glob
 import os
 import shutil
-import urllib
-import urlparse
+import urllib.parse
 import yaml
 from opaque_keys import InvalidKeyError
 from opaque_keys.edx.keys import CourseKey
@@ -43,7 +42,11 @@ def build_url(*urls, **query_params):
     """
     url = '/'.join(item.strip('/') for item in urls if item)
     if query_params:
-        url = '{}?{}'.format(url, urllib.urlencode(query_params))
+        # Sort keys so query strings are stable across Python versions.
+        url = '{}?{}'.format(
+            url,
+            urllib.parse.urlencode(sorted(query_params.items())),
+        )
 
     return url
 
@@ -69,13 +72,13 @@ def get_config(yaml_config_file=DEFAULT_CONFIG_FILE_NAME):
         )
 
     with open(yaml_config_file, 'r') as config:
-        config_dict = yaml.load(config)
+        config_dict = yaml.safe_load(config)
 
-    # read static config file
+    # read static config file (defaults); instance/test config wins on conflict
     with open(STATIC_CONFIG_FILE_PATH, 'r') as config:
-        static_config_dict = yaml.load(config)
+        static_config_dict = yaml.safe_load(config)
 
-    return dict(config_dict, **static_config_dict)
+    return dict(static_config_dict, **config_dict)
 
 
 def scrub_query_params(url, params_to_scrub):
@@ -92,10 +95,10 @@ def scrub_query_params(url, params_to_scrub):
     >>> old_url = https://sandbox.veda.com/api/do?api_token=veda_api_key&job_name=12345&language=en&v=1
     >>> new_url = https://sandbox.veda.com/api/do?v=1&job_name=12345&language=en&api_token=XXXXXXXXXXXX
     """
-    parsed = urlparse.urlparse(url)
+    parsed = urllib.parse.urlparse(url)
 
     # query_params will be in the form of [('v', '1'), ('job_name', '12345')]
-    query_params = urlparse.parse_qsl(parsed.query)
+    query_params = urllib.parse.parse_qsl(parsed.query)
 
     new_query_params = {}
     for key, value in query_params:

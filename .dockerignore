@@ -1,0 +1,13 @@
+.venv-py313
+.venv
+.git
+**/__pycache__
+*.pyc
+sandbox.db
+pipeline.db
+.pytest_cache
+.coverage
+htmlcov
+*.egg-info
+.DS_Store
+canary-reports

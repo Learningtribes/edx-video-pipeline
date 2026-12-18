@@ -14,15 +14,28 @@ import os
 import sys
 import uuid
 
-from django.utils.timezone import utc
+from datetime import timezone
+utc = timezone.utc
 
 from VEDA_OS01.models import Encode, URL, Video
 from VEDA_OS01.utils import VAL_TRANSCRIPT_STATUS_MAP
 
-import celeryapp
-from control_env import WORK_DIRECTORY, HEAL_START, HEAL_END
-from veda_encode import VedaEncode
-from veda_val import VALAPICall
+try:
+    import control.celeryapp as celeryapp
+except ImportError:
+    import celeryapp
+try:
+    from control.control_env import WORK_DIRECTORY, HEAL_START, HEAL_END
+except ImportError:
+    from control_env import WORK_DIRECTORY, HEAL_START, HEAL_END
+try:
+    from control.veda_encode import VedaEncode
+except ImportError:
+    from veda_encode import VedaEncode
+try:
+    from control.veda_val import VALAPICall
+except ImportError:
+    from veda_val import VALAPICall
 from VEDA.utils import get_config
 
 time_safetygap = datetime.datetime.utcnow().replace(tzinfo=utc) - timedelta(days=1)
@@ -99,7 +112,7 @@ class VedaHeal(object):
             api_call.call()
 
             # Enqueue
-            if not self.auth_dict['rabbitmq_broker']:
+            if not self.auth_dict.get('rabbitmq_broker'):
                 return
             for encode in encode_list:
                 veda_id = v.edx_id

@@ -7,7 +7,7 @@ import unittest
 
 import paver.tasks
 from ddt import data, ddt, file_data, unpack
-from mock import Mock, patch
+from unittest.mock import Mock, patch
 from paver.easy import call_task
 
 import pavelib.quality

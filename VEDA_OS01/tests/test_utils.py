@@ -6,7 +6,7 @@ from unittest import TestCase
 from ddt import data, ddt, unpack
 from django.conf import settings
 from django.test import override_settings, TransactionTestCase
-from mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock
 
 from VEDA_OS01 import utils
 from VEDA_OS01.models import TranscriptCredentials

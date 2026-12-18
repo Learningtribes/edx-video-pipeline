@@ -1,0 +1,26 @@
+name: Python 3.13 tests
+
+on:
+  pull_request:
+    branches: [py3-master]
+  push:
+    branches: [py3-master]
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            test_requirements.txt
+      # mysqlclient has no wheel for every runner image; it builds against libmysqlclient.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmysqlclient-dev pkg-config
+      - run: pip install -r requirements.txt -r test_requirements.txt
+      # The suite runs on SQLite (VEDA.settings.test); MySQL 8 is covered by docker/py313.
+      - run: python -m pytest -q

@@ -3,7 +3,8 @@ import os
 import sys
 import datetime
 from datetime import timedelta
-from django.utils.timezone import utc
+from datetime import timezone
+utc = timezone.utc
 
 project_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if project_path not in sys.path:

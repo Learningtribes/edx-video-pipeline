@@ -5,9 +5,8 @@ Get a list of needed encodes from VEDA
 
 """
 
-from control_env import *
-from dependencies.shotgun_api3 import Shotgun
-from dependencies.shotgun_api3.lib.xmlrpclib import ProtocolError
+from control.control_env import *  # noqa: F401,F403
+from shotgun_api3 import ProtocolError, Shotgun
 from VEDA.utils import get_config
 
 
@@ -64,7 +63,7 @@ class VedaEncode(object):
                     self.encode_list.add(e)
                 return None
 
-        for key, entry in self.encode_dict.iteritems():
+        for key, entry in self.encode_dict.items():
             # Adding default to avoid AttributeError on trying to get
             # `mobile_override`, it is currently in `encode_dict`.
             if getattr(self.course_object, key, False) is True:

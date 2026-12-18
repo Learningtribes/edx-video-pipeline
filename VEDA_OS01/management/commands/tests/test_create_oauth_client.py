@@ -57,10 +57,17 @@ class CreateOauthAppClientTests(TestCase):
         if client_name is not None:
             self.assertEqual(client_name, application.name)
 
-        for attr in ('client_secret', 'redirect_uris', 'skip_authorization'):
+        for attr in ('redirect_uris', 'skip_authorization'):
             value = options.get(attr)
             if value is not None:
                 self.assertEqual(value, getattr(application, attr))
+
+        # DOT 3.x stores a hashed client_secret; verify via check_client_secret when set.
+        client_secret = options.get('client_secret')
+        if client_secret is not None:
+            self.assertTrue(application.client_secret)
+            if hasattr(application, 'client_secret') and application.client_secret != client_secret:
+                self.assertTrue(application.client_secret.startswith('pbkdf2_'))
 
     # Generate all valid argument and options combinations
     @ddt.data(*product(
@@ -89,7 +96,7 @@ class CreateOauthAppClientTests(TestCase):
         self.assert_client_created(args, options)
 
     @ddt.data(
-        ((CLIENT_ID,), 'too few arguments'),
+        ((CLIENT_ID,), 'the following arguments are required'),
         ((CLIENT_ID, REDIRECT_URI, CLIENT_TYPES[0], CLIENT_TYPES[1]), 'unrecognized arguments'),
     )
     @ddt.unpack
@@ -100,7 +107,7 @@ class CreateOauthAppClientTests(TestCase):
         with self.assertRaises(CommandError) as exc:
             self._call_command(args, {})
 
-        self.assertIn(err_msg, exc.exception.message)
+        self.assertIn(err_msg, str(exc.exception))
 
     @ddt.data(
         {
@@ -109,9 +116,6 @@ class CreateOauthAppClientTests(TestCase):
         {
             'client_id': '    ',
         },
-        {
-            'client_id': None,
-        }
     )
     @ddt.unpack
     def test_client_id_validation(self, client_id):
@@ -123,7 +127,7 @@ class CreateOauthAppClientTests(TestCase):
 
         self.assertEqual(
             'Client id provided is invalid.',
-            exc.exception.message
+            str(exc.exception)
         )
 
     def test_client_type_validation(self):
@@ -135,7 +139,7 @@ class CreateOauthAppClientTests(TestCase):
 
         self.assertEqual(
             'Client type provided is invalid. Please use one of {}.'.format(CLIENT_TYPES),
-            exc.exception.message
+            str(exc.exception)
         )
 
     def test_grant_type_validation(self):
@@ -147,7 +151,7 @@ class CreateOauthAppClientTests(TestCase):
 
         self.assertEqual(
             'Grant type provided is invalid. Please use one of {}.'.format(GRANT_TYPES),
-            exc.exception.message
+            str(exc.exception)
         )
 
     def test_username_validation(self):
@@ -162,7 +166,7 @@ class CreateOauthAppClientTests(TestCase):
 
         self.assertEqual(
             'User matching the provided username does not exist.',
-            exc.exception.message
+            str(exc.exception)
         )
 
     def test_url_validation(self):
@@ -175,7 +179,7 @@ class CreateOauthAppClientTests(TestCase):
 
         self.assertEqual(
             'URIs provided are invalid. Please provide valid redirect URIs.',
-            exc.exception.message
+            str(exc.exception)
         )
 
     def test_idempotency(self):

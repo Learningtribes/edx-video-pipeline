@@ -8,14 +8,28 @@ import subprocess
 
 from django.db.utils import DatabaseError
 
-from control_env import *
+try:
+    from control.control_env import *  # noqa: F401,F403
+except ImportError:
+    from control_env import *  # noqa: F401,F403
 from VEDA.utils import get_config
-from veda_heal import VedaHeal
-from veda_hotstore import Hotstore
+try:
+    from control.veda_heal import VedaHeal
+except ImportError:
+    from veda_heal import VedaHeal
+try:
+    from control.veda_hotstore import Hotstore
+except ImportError:
+    from veda_hotstore import Hotstore
 from VEDA_OS01.models import TranscriptStatus
-from veda_utils import Report
-from veda_val import VALAPICall
-from veda_video_validation import Validation
+try:
+    from control.veda_val import VALAPICall
+except ImportError:
+    from veda_val import VALAPICall
+try:
+    from control.veda_video_validation import Validation
+except ImportError:
+    from veda_video_validation import Validation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -45,7 +59,6 @@ class VideoProto(object):
         self.client_title = kwargs.get('client_title', None)
         self.file_extension = kwargs.get('file_extension', None)
         self.platform_course_url = kwargs.get('platform_course_url', None)
-        self.abvid_serial = kwargs.get('abvid_serial', None)
 
         # Transcription Process related Attributes
         self.process_transcription = kwargs.get('process_transcription', False)
@@ -86,7 +99,6 @@ class VedaIngest(object):
             video_id=self.video_proto.veda_id
         ))
         if self.video_proto.valid is False:
-            self.abvid_report()
             self.complete = True
             if self.archived is True:
                 os.remove(self.full_filename)
@@ -125,13 +137,12 @@ class VedaIngest(object):
         """
         self.video_proto.filesize = os.stat(self.full_filename).st_size
 
-        ff_command = ' '.join((
-            FFPROBE,
-            "\'" + self.full_filename + "\'"
-        ))
-        p = subprocess.Popen(ff_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True)
+        p = subprocess.Popen(
+            [FFPROBE, self.full_filename], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding='utf-8', errors='replace',
+        )
 
-        for line in iter(p.stdout.readline, b''):
+        for line in p.stdout:
             if "Duration: " in line:
 
                 self.video_proto.duration = line.split(',')[0].split(' ')[-1]
@@ -167,13 +178,6 @@ class VedaIngest(object):
                 self.node_work_directory,
                 self.video_proto.s3_filename
             ))
-        if self.video_proto.abvid_serial:
-            self.full_filename = '/'.join((
-                self.node_work_directory,
-                self.video_proto.client_title
-            ))
-            if len(self.video_proto.file_extension) > 2:
-                self.full_filename += "." + self.video_proto.file_extension
 
         if not self.full_filename:
             self.full_filename = '/'.join((
@@ -233,7 +237,6 @@ class VedaIngest(object):
         v1.video_orig_extension = self.video_proto.file_extension
         v1.studio_id = self.video_proto.s3_filename
         v1.client_title = self.video_proto.client_title
-        v1.abvid_serial = self.video_proto.abvid_serial
 
         if self.video_proto.valid is False:
             """
@@ -262,7 +265,7 @@ class VedaIngest(object):
                 v1.save()
             self.complete = True
             LOGGER.info('[INGEST] {studio_id} | {video_id} : Database record complete'.format(
-                    studio_id=self.video_proto.studio_id,
+                    studio_id=self.video_proto.s3_filename,
                     video_id=self.video_proto.veda_id
                 )
             )
@@ -327,9 +330,6 @@ class VedaIngest(object):
         ))
 
     def val_insert(self):
-        if self.video_proto.abvid_serial:
-            return None
-
         if self.video_proto.valid is False:
             val_status = 'file_corrupt'
         else:
@@ -341,21 +341,6 @@ class VedaIngest(object):
             platform_course_url=""  # Empty record for initial status update
         )
         val_call.call()
-
-    def abvid_report(self):
-        if self.video_proto.abvid_serial is None:
-            return None
-
-        email_report = Report(
-            status="File Corrupt on Ingest",
-            upload_serial=self.video_proto.abvid_serial,
-            youtube_id=''
-        )
-        email_report.upload_status()
-        LOGGER.info('[INGEST] {video_id} : About video reported'.format(
-            video_id=self.video_proto.veda_id
-        ))
-        self.complete = True
 
     def rename(self):
         """
@@ -378,9 +363,9 @@ class VedaIngest(object):
         if 'LOCAL_STORAGE' in self.auth_dict.keys():
             if self.auth_dict['LOCAL_STORAGE']:
                 os.rename(self.full_filename+'.txt', os.path.join(self.node_work_directory,veda_filename+'.txt'))
-                os.system('chmod ugo+rwx ' + os.path.join(self.node_work_directory,veda_filename+'.txt'))
+                os.chmod(os.path.join(self.node_work_directory, veda_filename + '.txt'), 0o777)
         self.full_filename = os.path.join(self.node_work_directory, veda_filename)
-        os.system('chmod ugo+rwx ' + self.full_filename)
+        os.chmod(self.full_filename, 0o777)
         return
 
     def store(self):
