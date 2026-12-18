@@ -25,7 +25,7 @@ services:
       MYSQL_PASSWORD: veda
       MYSQL_ROOT_PASSWORD: root
     ports:
-      - "3307:3306"
+      - "${VEDA_MYSQL_PORT:-3307}:3306"
     volumes:
       - veda_mysql_data:/var/lib/mysql
     healthcheck:
@@ -40,8 +40,8 @@ services:
       RABBITMQ_DEFAULT_USER: veda
       RABBITMQ_DEFAULT_PASS: veda
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "${VEDA_RABBITMQ_PORT:-5672}:5672"
+      - "${VEDA_RABBITMQ_MGMT_PORT:-15672}:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -78,7 +78,7 @@ services:
     entrypoint: ["/bin/bash", "/edx/app/veda-pipeline/docker/py313/entrypoint-web.sh"]
     command: ["gunicorn", "VEDA.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
     ports:
-      - "8000:8000"
+      - "${VEDA_WEB_PORT:-8000}:8000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
