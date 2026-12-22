@@ -52,10 +52,10 @@ ENV PYTHONPATH=/edx/app/veda-pipeline
 
 COPY . .
 RUN pip install --no-cache-dir -r requirements.txt \
-    && mkdir -p /edx/etc/veda /edx/var/veda/working /var/tmp \
+    && mkdir -p /edx/etc/veda /edx/var/veda/working \
     && useradd --create-home --uid 1000 veda \
-    && chown -R veda:veda /edx/app/veda-pipeline /edx/var/veda /var/tmp \
-    && chmod +x docker/py313/entrypoint-web.sh docker/py313/smoke.sh || true
+    && chown -R veda:veda /edx/app/veda-pipeline /edx/var/veda \
+    && chmod +x docker/py313/entrypoint-web.sh docker/py313/smoke.sh
 
 USER veda
 
