@@ -20,7 +20,6 @@ mysqlclient==2.2.8
 gunicorn==25.3.0
 newrelic==14.1.0
 cryptography==47.0.0
-paramiko==3.5.1
 shotgun_api3==3.10.5
 # django-fernet-fields replaced by in-repo fernet_fields/ (ciphertext-compatible).
 # Removed unused pins: django-braces, gevent, uwsgi, redis, six, boto, MySQL-python, pysftp.

@@ -141,33 +141,37 @@ class VedaIngest(object):
             [FFPROBE, self.full_filename], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding='utf-8', errors='replace',
         )
+        try:
+            for line in p.stdout:
+                if "Duration: " in line:
 
-        for line in p.stdout:
-            if "Duration: " in line:
+                    self.video_proto.duration = line.split(',')[0].split(' ')[-1]
+                    try:
+                        bitrate = line.split(',')[2].split(' :')[-1].strip()
+                        self.video_proto.bitrate = bitrate.replace('bitrate: ', '')
+                    except Exception:
+                        pass
 
-                self.video_proto.duration = line.split(',')[0].split(' ')[-1]
-                try:
-                    bitrate = line.split(',')[2].split(' :')[-1].strip()
-                    self.video_proto.bitrate = bitrate.replace('bitrate: ', '')
-                except:
-                    pass
-
-            elif "Stream #" in line:
-                if " Video: " in line:
-                    vid_breakout = line.split(',')
-                    vid_reso_break = vid_breakout[2].strip().split(' ')
-                    for v in vid_reso_break:
-                        if "x" in v:
-                            self.video_proto.resolution = v.strip()
-                    if self.video_proto.resolution is None:
-                        self.video_proto.resolution = vid_breakout[3].strip()
-                    if ')' in self.video_proto.resolution.strip():
-                        if ')' not in vid_breakout[4].strip():
-                            self.video_proto.resolution = vid_breakout[4].strip()
-                        elif ')' not in vid_breakout[5].strip():
-                            self.video_proto.resolution = vid_breakout[5].strip()
-                        else:
-                            self.video_proto.resolution = '1920x1080'
+                elif "Stream #" in line:
+                    if " Video: " in line:
+                        vid_breakout = line.split(',')
+                        vid_reso_break = vid_breakout[2].strip().split(' ')
+                        for v in vid_reso_break:
+                            if "x" in v:
+                                self.video_proto.resolution = v.strip()
+                        if self.video_proto.resolution is None:
+                            self.video_proto.resolution = vid_breakout[3].strip()
+                        if ')' in self.video_proto.resolution.strip():
+                            if ')' not in vid_breakout[4].strip():
+                                self.video_proto.resolution = vid_breakout[4].strip()
+                            elif ')' not in vid_breakout[5].strip():
+                                self.video_proto.resolution = vid_breakout[5].strip()
+                            else:
+                                self.video_proto.resolution = '1920x1080'
+        finally:
+            if p.stdout:
+                p.stdout.close()
+            p.wait()
 
     def database_record(self):
         """

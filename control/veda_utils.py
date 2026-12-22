@@ -7,7 +7,7 @@ import logging
 import subprocess
 
 import boto3
-from botocore.exceptions import ClientError, NoCredentialsError
+from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 
 from control.control_env import *  # noqa: F401,F403
 from control.veda_encode import VedaEncode
@@ -34,10 +34,6 @@ class EmailAlert(object):
         email_body += self.message
         try:
             client = boto3.client('ses', region_name='us-east-1')
-        except NoCredentialsError:
-            return
-
-        try:
             client.send_email(
                 Source=self.auth_dict['veda_noreply_email'],
                 Destination={'ToAddresses': [self.auth_dict['admin_email']]},
@@ -46,7 +42,7 @@ class EmailAlert(object):
                     'Body': {'Text': {'Data': email_body}},
                 },
             )
-        except ClientError:
+        except (NoCredentialsError, BotoCoreError, ClientError):
             LOGGER.warning('SES alert not sent (local/dev): %s', email_subject)
 
 
@@ -159,25 +155,29 @@ class Metadata(object):
             [FFPROBE, self.full_filename], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding='utf-8', errors='replace',
         )
+        try:
+            for line in p.stdout:
+                if "Duration: " in line:
+                    self.video_proto.duration = line.split(',')[0].split(' ')[-1]
+                    try:
+                        bitrate = line.split(',')[2].split(' :')[-1].strip()
+                        self.video_proto.bitrate = bitrate.replace('bitrate: ', '')
+                    except Exception:
+                        pass
 
-        for line in p.stdout:
-            if "Duration: " in line:
-                self.video_proto.duration = line.split(',')[0].split(' ')[-1]
-                try:
-                    bitrate = line.split(',')[2].split(' :')[-1].strip()
-                    self.video_proto.bitrate = bitrate.replace('bitrate: ', '')
-                except:
-                    pass
-
-            elif "Stream #" in line:
-                if " Video: " in line:
-                    vid_breakout = line.split(',')
-                    vid_reso_break = vid_breakout[2].strip().split(' ')
-                    for v in vid_reso_break:
-                        if "x" in v:
-                            self.video_proto.resolution = v.strip()
-                    if self.video_proto.resolution is None:
-                        self.video_proto.resolution = vid_breakout[3].strip()
+                elif "Stream #" in line:
+                    if " Video: " in line:
+                        vid_breakout = line.split(',')
+                        vid_reso_break = vid_breakout[2].strip().split(' ')
+                        for v in vid_reso_break:
+                            if "x" in v:
+                                self.video_proto.resolution = v.strip()
+                        if self.video_proto.resolution is None:
+                            self.video_proto.resolution = vid_breakout[3].strip()
+        finally:
+            if p.stdout:
+                p.stdout.close()
+            p.wait()
 
     def _FAULT(self, video_object):
         """

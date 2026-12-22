@@ -100,7 +100,7 @@ def get_videos():
         # )
     for v in video_q:
         if ')' in v.video_orig_resolution:
-            print v.edx_id
+            print(v.edx_id)
 
         # Video.objects.filter(pk=v.pk).update(video_orig_resolution='1920x1080')
         # print '***'

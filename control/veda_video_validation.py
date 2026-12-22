@@ -57,34 +57,37 @@ class Validation(object):
             [FFPROBE, self.videofile], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding='utf-8', errors='replace',
         )
-        for line in p.stdout:
-            if "Invalid data found when processing input" in line:
-                LOGGER.info('[VALIDATION] {id} : CORRUPT/Invalid data on input'.format(id=self.videofile))
-                return False
-
-            if "multiple edit list entries, a/v desync might occur, patch welcome" in line:
-                LOGGER.info('[VALIDATION] {id} : CORRUPT/Desync error'.format(id=self.videofile))
-                return False
-
-            if "command not found" in line:
-                LOGGER.info('[VALIDATION] {id} : CORRUPT/Atypical file error'.format(id=self.videofile))
-                return False
-
-            if "Duration: " in line:
-                if "Duration: 00:00:00.0" in line:
-                    LOGGER.info('[VALIDATION] {id} : CORRUPT/Duration is zero'.format(id=self.videofile))
+        try:
+            for line in p.stdout:
+                if "Invalid data found when processing input" in line:
+                    LOGGER.info('[VALIDATION] {id} : CORRUPT/Invalid data on input'.format(id=self.videofile))
                     return False
 
-                elif "Duration: N/A, " in line:
-                    LOGGER.info('[VALIDATION] {id} : CORRUPT/Duration N/A'.format(id=self.videofile))
+                if "multiple edit list entries, a/v desync might occur, patch welcome" in line:
+                    LOGGER.info('[VALIDATION] {id} : CORRUPT/Desync error'.format(id=self.videofile))
                     return False
-                video_duration = line.split(',')[0][::-1].split(' ')[0][::-1]
 
-        if not video_duration:
-            LOGGER.info('[VALIDATION] {id} : CORRUPT/No Duration'.format(id=self.videofile))
-            p.kill()
-            return False
-        p.kill()
+                if "command not found" in line:
+                    LOGGER.info('[VALIDATION] {id} : CORRUPT/Atypical file error'.format(id=self.videofile))
+                    return False
+
+                if "Duration: " in line:
+                    if "Duration: 00:00:00.0" in line:
+                        LOGGER.info('[VALIDATION] {id} : CORRUPT/Duration is zero'.format(id=self.videofile))
+                        return False
+
+                    elif "Duration: N/A, " in line:
+                        LOGGER.info('[VALIDATION] {id} : CORRUPT/Duration N/A'.format(id=self.videofile))
+                        return False
+                    video_duration = line.split(',')[0][::-1].split(' ')[0][::-1]
+
+            if not video_duration:
+                LOGGER.info('[VALIDATION] {id} : CORRUPT/No Duration'.format(id=self.videofile))
+                return False
+        finally:
+            if p.stdout:
+                p.stdout.close()
+            p.wait()
 
         # Test #2
         # Compare Product to DB averages
