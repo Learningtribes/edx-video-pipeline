@@ -97,6 +97,3 @@ cielo24_api_base_url: "https://sandbox.cielo24.com/api"
 three_play_api_base_url: "https://api.3playmedia.com/"
 three_play_api_transcript_url: "https://static.3playmedia.com/"
 
-sg_server_path: ""
-sg_script_name: ""
-sg_script_key: ""

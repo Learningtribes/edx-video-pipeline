@@ -12,7 +12,6 @@ class CourseSerializer(serializers.ModelSerializer):
         fields = (
             'id',
             'course_hold',
-            'review_proc',
             'yt_proc',
             's3_proc',
             'course_name',
@@ -23,7 +22,6 @@ class CourseSerializer(serializers.ModelSerializer):
             'previous_statechange',
             'studio_hex',
             'proc_loc',
-            'sg_projID',
             'created',
             'modified',
         )

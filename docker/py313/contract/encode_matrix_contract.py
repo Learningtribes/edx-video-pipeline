@@ -157,7 +157,6 @@ def precreate_course():
         edx_classid=course_key.course,
         local_storedir=COURSE_KEY,
         yt_proc=False,
-        review_proc=False,
         s3_proc=True,
     )
     check(

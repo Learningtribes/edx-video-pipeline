@@ -19,7 +19,6 @@ class CourseFactory(DjangoModelFactory):
     edx_classid = Sequence('CLASS-{0}'.format)
     semesterid = Sequence('2018-{0}'.format)
     proc_loc = False
-    review_proc = False
     yt_proc = False
     s3_proc = False
     local_storedir = None

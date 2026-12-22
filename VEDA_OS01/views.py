@@ -45,7 +45,6 @@ class CourseViewSet(viewsets.ModelViewSet):
         'edx_classid',
         'proc_loc',
         'course_hold',
-        'sg_projID'
     )
 
     @action(detail=True, renderer_classes=[renderers.StaticHTMLRenderer])

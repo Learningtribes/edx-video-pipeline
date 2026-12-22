@@ -25,8 +25,6 @@ val_video_transcript_status_url: http://val.edx.org/video/status
 celery_worker_queue: encode_worker
 celery_deliver_queue: deliver_worker
 encode_dict:
-  review_proc:
-  - review
   mobile_override:
   - override
   s3_proc:
@@ -48,14 +46,10 @@ val_profile_dict:
   - mobile_high
   audio_mp3:
   - audio_mp3
-  review: null
   hls:
   - hls
 global_timeout: 40
 instance_prefix: 127.0.0.1
-sg_server_path: ''
-sg_script_name: ''
-sg_script_key: ''
 rabbitmq_vhost: ''
 celery_app_name: veda-test
 rabbitmq_broker: ''

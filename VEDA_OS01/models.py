@@ -262,7 +262,6 @@ class Course(TimeStampedModel):
         null=True, blank=True
     )
     proc_loc = models.BooleanField('Mediateam Export', default=False)
-    review_proc = models.BooleanField('Producer Review', default=False)
     last_vid_number = models.IntegerField('Last Video ID', default=0)
 
     # Youtube
@@ -373,7 +372,6 @@ class Course(TimeStampedModel):
         max_length=5000,
         null=True, blank=True
     )
-    sg_projID = models.IntegerField('Shotgun Project ID', default=0)
     studio_hex = models.CharField(
         'Studio Hex ID',
         max_length=50,

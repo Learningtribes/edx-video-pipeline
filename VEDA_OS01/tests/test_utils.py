@@ -71,9 +71,9 @@ class EncodeUtilsTest(TransactionTestCase):
 
     def setUp(self):
         # Setup test courses
-        course1 = CourseFactory(review_proc=True, yt_proc=True, s3_proc=True)
-        course2 = CourseFactory(review_proc=False, yt_proc=True, s3_proc=True)
-        course3 = CourseFactory(review_proc=True, yt_proc=True, s3_proc=False)
+        course1 = CourseFactory(yt_proc=True, s3_proc=True)
+        course2 = CourseFactory(yt_proc=True, s3_proc=True)
+        course3 = CourseFactory(yt_proc=True, s3_proc=True)
 
         # Setup test encode profiles
         destination = DestinationFactory(destination_active=True)
@@ -117,7 +117,10 @@ class EncodeUtilsTest(TransactionTestCase):
         """
         self.assertEqual(get_incomplete_encodes(self.video1.edx_id), [])
         self.assertEqual(get_incomplete_encodes(self.video2.edx_id), ['audio_mp3'])
-        self.assertEqual(get_incomplete_encodes(self.video3.edx_id), ['review'])
+        self.assertEqual(
+            sorted(get_incomplete_encodes(self.video3.edx_id)),
+            sorted(['desktop_mp4', 'mobile_low', 'audio_mp3']),
+        )
 
     def test_is_video_ready(self):
         """
@@ -126,4 +129,10 @@ class EncodeUtilsTest(TransactionTestCase):
         self.assertTrue(is_video_ready(self.video1.edx_id))
         self.assertFalse(is_video_ready(self.video2.edx_id))
         self.assertTrue(is_video_ready(self.video2.edx_id, ignore_encodes=['audio_mp3']))
-        self.assertTrue(is_video_ready(self.video3.edx_id, ignore_encodes=['review', 'abc_encode']))
+        self.assertFalse(is_video_ready(self.video3.edx_id))
+        self.assertTrue(
+            is_video_ready(
+                self.video3.edx_id,
+                ignore_encodes=['desktop_mp4', 'mobile_low', 'audio_mp3', 'abc_encode'],
+            ),
+        )
