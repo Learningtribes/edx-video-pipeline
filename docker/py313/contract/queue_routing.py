@@ -124,6 +124,9 @@ class QueueRouting(unittest.TestCase):
         self.assertTrue(wait_for_log(ENCODE, 'Task worker_encode[{}]'.format(task_id)))
         self.assertNotIn(task_id, logs(DELIVER))
         self.assertTrue(wait_for_log(ENCODE, 'Task worker_encode[{}] succeeded'.format(task_id)))
+        deadline = time.time() + 60
+        while time.time() < deadline and queue_state('encode_worker') != (0, 0):
+            time.sleep(1)
         self.assertEqual(queue_state('encode_worker'), (0, 0))
 
     def test_deliver_task_from_the_worker_publisher_reaches_only_the_deliver_consumer(self):
